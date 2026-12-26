@@ -1,0 +1,4 @@
+tag 2026.1223.54
+sha256 53a276b05d2e1201ba235427c2ebbf4a0b55f6c15e63b390407fe751a00a075f
+zip https://github.com/uBlockOrigin/uBOL-home/releases/download/2026.1223.54/uBOLite_2026.1223.54.safari.zip
+source https://github.com/gorhill/uBlock/tree/7603773c4f6b9fa08850618275adb841941ecbeb

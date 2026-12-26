@@ -142,7 +142,10 @@ import UserNotifications
     /// macOS sometimes holds back a new permission until the app starts again.
     static func reopen() {
         let fresh = NSWorkspace.OpenConfiguration(); fresh.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: fresh) { app, _ in if app != nil { Task { @MainActor in NSApp.terminate(nil) } } }
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: fresh) { app, _ in
+            // not from a task: quitting may have to wait for Homebrew, and no other task runs until this one ends
+            if app != nil { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
+        }
     }
     static func openPrivacySettings(_ page: String = "Privacy_AllFiles") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(page)")!) }
 }

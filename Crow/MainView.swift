@@ -2,9 +2,10 @@ import CrowCore
 import SwiftUI
 
 struct MainView: View {
-    enum Tab: String, CaseIterable { case home = "Home", clean = "Clean", startup = "Startup", privacy = "Privacy", quarantine = "Quarantine" }
+    enum Tab: String, CaseIterable { case home = "Home", clean = "Clean", apps = "Apps", ads = "Ads", startup = "Startup", privacy = "Privacy", quarantine = "Quarantine" }
     @Environment(Lookout.self) private var lookout
     @Environment(Crow.self) private var crow
+    @Environment(Brewery.self) private var brewery
     @Environment(\.accessibilityReduceMotion) private var still
     @State var tab = Tab.home
     @State var cleanPage = CleanView.Page.tidy
@@ -12,14 +13,17 @@ struct MainView: View {
     var body: some View {
         @Bindable var crow = crow
         let tidying = tab == .clean && cleanPage == .tidy, mood = tab == .clean ? .tidying : Mood.of(tab == .home ? lookout.face : .watching)
+        let showsCrow = tab == .home || tab == .ads || tidying || (tab == .apps && brewery.isMissing)
         ZStack(alignment: .top) {
-            Scenery(mood: mood, calm: !(tab == .home || tidying)).ignoresSafeArea()
-            if tab == .home || tidying { Stage(mood: mood) }
+            Scenery(mood: mood, calm: !showsCrow).ignoresSafeArea()
+            if showsCrow { Stage(mood: mood) }
             VStack(spacing: 0) {
                 header
                 switch tab {
                 case .home: HomeView()
                 case .clean: CleanView(page: $cleanPage)
+                case .apps: HomebrewView()
+                case .ads: AdsView()
                 case .startup: StartupView()
                 case .privacy: PrivacyView()
                 case .quarantine: QuarantineView()

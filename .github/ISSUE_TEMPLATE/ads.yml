@@ -1,0 +1,28 @@
+name: An ad got through, or a page broke
+description: Something about Crow Ad Blocker in Safari
+title: "Ads: "
+labels: ["ads"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Crow Ad Blocker fills this in for you. This page is public, so please remove anything private from the web address.
+  - type: input
+    id: url_address_of_the_web_page
+    attributes:
+      label: Web page
+    validations:
+      required: true
+  - type: input
+    id: category
+    attributes:
+      label: What's wrong?
+      description: For example ads, a pop-up, or a broken page
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Settings of the ad blocker
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?

@@ -28,11 +28,14 @@ struct ListPage<Action: View, Rows: View>: View {
 
 struct Row<Buttons: View>: View {
     var icon: URL?
+    /// Drawn when there is no icon.
+    var symbol: String?
     let name: String, detail: String, note: String, noteColor: Color
     @ViewBuilder var buttons: Buttons
     var body: some View {
         HStack(spacing: 12) {
             if let icon { Image(nsImage: NSWorkspace.shared.icon(forFile: icon.path)).resizable().frame(width: 34, height: 34).accessibilityHidden(true) }
+            else if let symbol { Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.link).frame(width: 34, height: 34).background(Color.line, in: .rect(cornerRadius: 9)).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.crow(16, .black)).lineLimit(1)
                 Text(detail).font(.crow(15)).foregroundStyle(Color.quiet).lineLimit(1).truncationMode(.middle)

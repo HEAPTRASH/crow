@@ -66,7 +66,7 @@ nav a:hover { background: rgb(255 255 255 / .6); }
 .paper { position: relative; isolation: isolate; background: var(--tint, #EAF4FE); }
 .paper::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url(img/grain.webp); background-size: 512px; opacity: .3; }
 .page { max-width: 1600px; margin: 0 auto; padding: 6rem clamp(1.5rem, 6vw, 6rem); display: grid; gap: 3rem; }
-.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; }
 figure img { display: block; width: 100%; height: auto; border-radius: .9rem; border: 3px solid var(--ink); }
 figcaption { margin-top: .75rem; color: var(--quiet); font-size: 1rem; }
 .more { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem clamp(2rem, 6vw, 5rem); }
@@ -126,7 +126,7 @@ footer { padding: 0 clamp(1.5rem, 6vw, 6rem) 1.75rem; max-width: 1600px; margin:
         <a class="pill main" href="https://github.com/HEAPTRASH/crow/releases/latest/download/Crow.dmg">Download for Mac</a>
         <a class="pill" href="https://github.com/HEAPTRASH/crow">See the code</a>
       </div>
-      <p class="small">Version 0.2, an early release. Needs macOS 15 or later. <a href="#install">How to open it the first time</a></p>
+      <p class="small">Version 0.3, an early release. Needs macOS 15 or later. <a href="#install">How to open it the first time</a></p>
     </div>
     <div class="crow"><video muted loop playsinline preload="none" width="800" height="800" poster="img/watch.webp" role="img" aria-label="Crow, a square blue baby crow, wide awake and blinking"><source src="img/watch.mov" type="video/quicktime"><source src="img/watch.webm" type="video/webm"></video></div>
   </div>
@@ -162,11 +162,14 @@ footer { padding: 0 clamp(1.5rem, 6vw, 6rem) 1.75rem; max-width: 1600px; margin:
     <div class="shots" tabindex="0" role="group" aria-label="Pictures of the app">
       <figure><img src="img/app-clear.webp" width="1560" height="1020" loading="lazy" alt="Crow’s blue window. It says All clear, with buttons to scan now or check one file."><figcaption>Blue sky means all clear.</figcaption></figure>
       <figure><img src="img/app-caught.webp" width="1560" height="1020" loading="lazy" alt="Crow’s red window. It says Caught 2 bugs and lists them, with a button to quarantine both."><figcaption>Red means it caught something. These two files are made up.</figcaption></figure>
-      <figure><img src="img/app-clean.webp" width="1560" height="1020" loading="lazy" alt="Crow’s green window. It says Found 198.2 MB and lists kinds of junk with tick boxes."><figcaption>Green is for sweeping.</figcaption></figure>
+      <figure><img src="img/app-clean.webp" width="1560" height="1020" loading="lazy" alt="Crow’s green window. It says Found 193.5 MB and lists kinds of junk with tick boxes."><figcaption>Green is for sweeping.</figcaption></figure>
+      <figure><img src="img/app-apps.webp" width="1560" height="1020" loading="lazy" alt="Crow’s Apps page. A search for music lists apps from Homebrew, each with an Install button."><figcaption>Apps from Homebrew, one click away.</figcaption></figure>
     </div>
     <div class="more">
       <div><h3>What starts with your Mac</h3><p>Most Mac malware hides there. Crow lists it all, shows who signed it, and tells you when something new turns up.</p></div>
       <div><h3>Who’s paying attention</h3><p>See which apps can read every key you type or are using the microphone, and whether the camera is on.</p></div>
+      <div><h3>Apps without the hassle</h3><p>Find, install and update thousands of apps with Homebrew, right inside Crow. It scans whatever arrives.</p></div>
+      <div><h3>Fewer ads</h3><p>Crow comes with an ad blocker for Safari, built on uBlock Origin Lite. For now Safari turns it off each time it quits, so Crow also points you to the original.</p></div>
       <div><h3>A bug list you can trust</h3><p>Crow looks for new rules every few hours. It only accepts lists signed with its own key, and refuses one that blames macOS itself. If it misses a bug or gets one wrong, you can report it for everyone.</p></div>
       <div><h3>Free, with nothing to unlock</h3><p>No account, no ads and no paid version. The code is open under the GPL-3.0, so anyone can check what Crow does.</p></div>
     </div>
@@ -213,7 +216,7 @@ footer { padding: 0 clamp(1.5rem, 6vw, 6rem) 1.75rem; max-width: 1600px; margin:
   <div class="stage night">
     <div class="say">
       <h2>Your files stay on your Mac</h2>
-      <p>Everything is checked right there. Crow only goes online to fetch its bug list from GitHub, and it never uploads anything. Sleep well.</p>
+      <p>Everything is checked right there. Crow goes online for its bug list, and for apps if you ask for them. It never uploads anything. Sleep well.</p>
       <a class="pill main" href="https://github.com/HEAPTRASH/crow/releases/latest/download/Crow.dmg">Download for Mac</a>
     </div>
     <div class="crow"><video muted loop playsinline preload="none" width="800" height="800" poster="img/asleep.webp" role="img" aria-label="Crow fast asleep"><source src="img/asleep.mov" type="video/quicktime"><source src="img/asleep.webm" type="video/webm"></video><div class="zzz" aria-hidden="true"><i>Z</i><i>Z</i><i>Z</i></div></div>
