@@ -17,7 +17,7 @@ concurrency:
 jobs:
   publish:
     if: github.event_name != 'issues' || github.event.label.name == 'confirmed'
-    runs-on: macos-latest
+    runs-on: macos-26-intel # the Apple silicon ones are often all taken
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
