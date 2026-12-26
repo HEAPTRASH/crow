@@ -42,8 +42,6 @@ This is an early version. Keep your backups.
 
 ## Report a file
 
-This comes with Crow 0.2.
-
 - **Crow missed something:** click **Check one file…**, pick it, then click **Report it**.
 - **Crow is wrong about a file:** click **Keep** or **Restore**, then choose to report a false alarm.
 
