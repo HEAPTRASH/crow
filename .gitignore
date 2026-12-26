@@ -1,0 +1,8 @@
+.DS_Store
+.build/
+build/
+xcuserdata/
+# design/mascot/crow.py builds these
+*.blend
+*.blend1
+design/mascot/textures/

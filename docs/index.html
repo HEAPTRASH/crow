@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crow: a free antivirus app for Mac</title>
+<meta name="description" content="Crow is a free, open-source antivirus app for macOS. It checks your files, watches new ones and locks up malware. Your files never leave your Mac.">
+<link rel="canonical" href="https://heaptrash.github.io/crow/">
+<link rel="icon" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<meta property="og:title" content="Crow: a free antivirus app for Mac">
+<meta property="og:description" content="A crow that eats malware. Free, open source, and your files never leave your Mac.">
+<meta property="og:image" content="https://heaptrash.github.io/crow/img/share.jpg">
+<meta property="og:url" content="https://heaptrash.github.io/crow/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#8CCBFF">
+<style>
+@font-face { font-family: Nunito; src: url(font/nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+:root { --ink: #141830; --quiet: #3E4768; --link: #2B3FA0; --glass: rgb(255 255 255 / .5); }
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { font: 700 1.1875rem/1.5 ui-rounded, Nunito, system-ui, sans-serif; color: var(--ink); background: #BDB4F0; }
+h1, h2 { font-weight: 900; letter-spacing: -.02em; line-height: 1; text-wrap: balance; }
+h1 { font-size: clamp(3rem, 5.8vw, 5.75rem); }
+h2 { font-size: clamp(2.5rem, 5vw, 4.5rem); }
+h3 { font-size: 1.25rem; font-weight: 900; line-height: 1.25; }
+p { text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .18em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+[id] { scroll-margin-top: 1.5rem; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 1rem; top: 1rem; z-index: 9; background: #fff; padding: .75rem 1rem; border-radius: 1rem; }
+
+/* the same bar the app has */
+header { position: absolute; inset: 1.25rem 0 auto; z-index: 2; display: flex; justify-content: center; align-items: center; gap: .75rem; padding: 0 1.25rem; }
+nav { display: flex; padding: .3rem; border-radius: 99px; background: var(--glass); }
+nav a { padding: .5rem 1.1rem; border-radius: 99px; text-decoration: none; font-weight: 800; font-size: 1.0625rem; }
+nav a:hover { background: rgb(255 255 255 / .6); }
+#still { width: 2.85rem; height: 2.85rem; border: 0; border-radius: 50%; background: var(--glass); color: var(--ink); cursor: pointer; display: grid; place-items: center; }
+#still:hover { background: rgb(255 255 255 / .8); }
+#still svg { width: 1rem; fill: currentColor; } #still .play, #still[aria-pressed=true] .pause { display: none; } #still[aria-pressed=true] .play { display: block; }
+
+.pill { display: inline-flex; align-items: center; min-height: 3.25rem; padding: .5rem 1.75rem; border-radius: 99px; font-weight: 800; text-decoration: none; background: var(--glass); transition: background-color .15s; }
+.pill:hover { background: rgb(255 255 255 / .85); }
+.pill.main { background: var(--ink); color: #fff; } .pill.main:hover { background: #2A3263; }
+.row { display: flex; flex-wrap: wrap; gap: .75rem; }
+.small { font-size: 1rem; }
+
+/* one painted scene per mood */
+.scene { position: relative; isolation: isolate; overflow: hidden; background: var(--field); }
+.scene > picture img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+.stage { display: grid; grid-template-columns: 46% 54%; max-width: 1600px; min-height: clamp(620px, 100svh, 900px); margin: 0 auto; }
+.say { align-self: center; padding: 6rem 0 7rem clamp(1.5rem, 6vw, 6rem); display: grid; gap: 1.5rem; justify-items: start; }
+.say p { max-width: 29rem; }
+.first .say { padding: 9rem 0 5rem clamp(1.5rem, 6vw, 6rem); }   /* below the clouds */
+.crow { position: relative; align-self: end; justify-self: center; width: min(78%, 74svh, 600px); min-width: 300px; margin-bottom: 2.25rem; }
+.crow::before { content: ""; position: absolute; z-index: -1; left: 14%; right: 14%; bottom: 1.5%; height: 8%; border-radius: 50%; background: var(--shade); }
+.crow video { display: block; width: 100%; height: auto; }
+.zzz { position: absolute; left: 76%; top: 12%; font-size: clamp(2rem, 4.4vw, 3.75rem); line-height: 1; }
+.zzz i { position: absolute; font-style: normal; font-weight: 1000; color: #fff; -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; opacity: 0; animation: snore 4s linear infinite; }
+.zzz i:nth-child(2) { animation-delay: -1.33s; } .zzz i:nth-child(3) { animation-delay: -2.67s; }
+@keyframes snore { 0% { opacity: 0; transform: translate(0, 0) rotate(12deg) scale(.5); } 15% { opacity: 1; } 50% { transform: translate(.9em, -1.1em) rotate(4deg) scale(.75); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(1.4em, -2.3em) rotate(14deg) scale(1); } }
+.held .zzz i { animation-play-state: paused; }
+
+/* paper, for the parts you read */
+.paper { position: relative; isolation: isolate; background: var(--tint, #EAF4FE); }
+.paper::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url(img/grain.webp); background-size: 512px; opacity: .3; }
+.page { max-width: 1600px; margin: 0 auto; padding: 6rem clamp(1.5rem, 6vw, 6rem); display: grid; gap: 3rem; }
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+figure img { display: block; width: 100%; height: auto; border-radius: .9rem; border: 3px solid var(--ink); }
+figcaption { margin-top: .75rem; color: var(--quiet); font-size: 1rem; }
+.more { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem clamp(2rem, 6vw, 5rem); }
+.more p { color: var(--quiet); margin-top: .25rem; max-width: 34rem; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem clamp(2.5rem, 7vw, 6rem); align-items: start; }
+.split > div { display: grid; gap: 1.75rem; }
+.split h2 { font-size: clamp(2.25rem, 3.6vw, 3.25rem); }
+.cant { padding: 0; list-style: none; display: grid; gap: 1.1rem; }
+.steps { padding: 0; list-style: none; counter-reset: step; display: grid; gap: 1.75rem; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 2.5rem 1fr; gap: 0 1rem; }
+.steps li::before { content: counter(step); grid-row: span 2; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center; font-weight: 900; background: var(--ink); color: #fff; }
+.steps h3 { padding-top: .4rem; } .steps p, .cant p { color: var(--quiet); }
+footer { padding: 0 clamp(1.5rem, 6vw, 6rem) 1.75rem; max-width: 1600px; margin: 0 auto; font-size: 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; }
+.night { min-height: clamp(560px, 88svh, 800px); }
+
+@media (max-width: 860px) {
+  .stage { grid-template-columns: 1fr; min-height: 0; }
+  .say, .first .say { padding: 6rem 1.5rem 1.5rem; }
+  .crow { width: min(80vw, 400px); min-width: 0; margin-bottom: 1.25rem; }
+  .shots { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 86%; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -1.5rem; padding: 0 1.5rem .5rem; scroll-padding: 1.5rem; }
+  .shots figure { scroll-snap-align: start; }
+  .more, .split { grid-template-columns: 1fr; }
+  .page { padding: 4.5rem 1.5rem; }
+  .far { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  #still { display: none; }
+  .zzz i { animation: none; opacity: 1; transform: rotate(12deg) scale(.6); }
+  .zzz i:nth-child(2) { transform: translate(.6em, -.95em) rotate(6deg) scale(.8); } .zzz i:nth-child(3) { transform: translate(1.3em, -2.1em) rotate(12deg); }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#top">Skip to content</a>
+<header>
+  <nav aria-label="Main">
+    <a href="#what" class="far">What it does</a>
+    <a href="#limits">Limits</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/HEAPTRASH/crow">GitHub</a>
+  </nav>
+  <button id="still" aria-pressed="false" aria-label="Hold still, Crow (stop the animations)" title="Hold still, Crow" hidden>
+    <svg class="pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="1" width="4.5" height="14" rx="1.6"/><rect x="9.5" y="1" width="4.5" height="14" rx="1.6"/></svg>
+    <svg class="play" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.6c0-1.2 1.3-1.9 2.3-1.3l8.4 5.4c.9.6.9 2 0 2.6l-8.4 5.4C4.3 15.3 3 14.6 3 13.4z"/></svg>
+  </button>
+</header>
+
+<main id="top">
+<section class="scene first" style="--field:#8CCBFF;--shade:#4F9BDC">
+  <picture><source media="(max-width: 860px)" srcset="img/scene-watch-tall.webp"><img src="img/scene-watch.webp" alt="" fetchpriority="high"></picture>
+  <div class="stage">
+    <div class="say">
+      <h1>A crow that eats malware</h1>
+      <p>Crow is a free antivirus app for your Mac. It checks your files, keeps an eye on new ones, and locks up anything nasty it finds.</p>
+      <div class="row">
+        <a class="pill main" href="https://github.com/HEAPTRASH/crow/releases/latest/download/Crow.dmg">Download for Mac</a>
+        <a class="pill" href="https://github.com/HEAPTRASH/crow">See the code</a>
+      </div>
+      <p class="small">Version 0.1, an early release. Needs macOS 15 or later. <a href="#install">How to open it the first time</a></p>
+    </div>
+    <div class="crow"><video muted loop playsinline preload="none" width="800" height="800" poster="img/watch.webp" role="img" aria-label="Crow, a square blue baby crow, wide awake and blinking"><source src="img/watch.mov" type="video/quicktime"><source src="img/watch.webm" type="video/webm"></video></div>
+  </div>
+</section>
+
+<section class="scene" id="what" style="--field:#FFD766;--shade:#DDA62B">
+  <picture><source media="(max-width: 860px)" srcset="img/scene-scan-tall.webp"><img src="img/scene-scan.webp" alt="" loading="lazy"></picture>
+  <div class="stage">
+    <div class="say">
+      <h2>It has a good look around</h2>
+      <p>Crow compares your files with the malware rules Apple ships inside macOS, plus Elastic’s public rules for Mac. It opens up zips, installers and disk images to check inside.</p>
+      <p>New files in Downloads, Desktop and Mail get checked soon after they land. Once a week, Crow goes through everything.</p>
+    </div>
+    <div class="crow"><video muted loop playsinline preload="none" width="800" height="800" poster="img/scan.webp" role="img" aria-label="Crow peering through a magnifying glass"><source src="img/scan.mov" type="video/quicktime"><source src="img/scan.webm" type="video/webm"></video></div>
+  </div>
+</section>
+
+<section class="scene" style="--field:#FF8B6B;--shade:#D4532F">
+  <picture><source media="(max-width: 860px)" srcset="img/scene-caught-tall.webp"><img src="img/scene-caught.webp" alt="" loading="lazy"></picture>
+  <div class="stage">
+    <div class="say">
+      <h2>Then it catches one</h2>
+      <p>If malware is already running, Crow pauses it and asks you what to do. Lock it up and it can’t open or run. You have 30 days to change your mind.</p>
+      <p>Crow also pauses programs that behave like malware, such as a script piped straight from the internet, a fake password window, or commands scrambled to hide what they do.</p>
+    </div>
+    <div class="crow"><video muted loop playsinline preload="none" width="800" height="800" poster="img/caught.webp" role="img" aria-label="Crow bouncing with a green beetle in its beak"><source src="img/caught.mov" type="video/quicktime"><source src="img/caught.webm" type="video/webm"></video></div>
+  </div>
+</section>
+
+<section class="paper" style="--tint:#FFF3EC">
+  <div class="page">
+    <h2>One look tells you</h2>
+    <div class="shots" tabindex="0" role="group" aria-label="Pictures of the app">
+      <figure><img src="img/app-clear.webp" width="1560" height="1020" loading="lazy" alt="Crow’s blue window. It says All clear, with buttons to scan now or check one file."><figcaption>Blue sky means all clear.</figcaption></figure>
+      <figure><img src="img/app-caught.webp" width="1560" height="1020" loading="lazy" alt="Crow’s red window. It says Caught 2 bugs and lists them, with a button to quarantine both."><figcaption>Red means it caught something. These two files are made up.</figcaption></figure>
+      <figure><img src="img/app-clean.webp" width="1560" height="1020" loading="lazy" alt="Crow’s green window. It says Found 198.2 MB and lists kinds of junk with tick boxes."><figcaption>Green is for sweeping.</figcaption></figure>
+    </div>
+    <div class="more">
+      <div><h3>What starts with your Mac</h3><p>Most Mac malware hides there. Crow lists it all, shows who signed it, and tells you when something new turns up.</p></div>
+      <div><h3>Who’s paying attention</h3><p>See which apps can read every key you type or are using the microphone, and whether the camera is on.</p></div>
+      <div><h3>A bug list you can trust</h3><p>Crow looks for new rules every few hours. It only accepts lists signed with its own key, and refuses one that blames macOS itself.</p></div>
+      <div><h3>Free, with nothing to unlock</h3><p>No account, no ads and no paid version. The code is open under the GPL-3.0, so anyone can check what Crow does.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="scene" style="--field:#9FE3BE;--shade:#5BB084">
+  <picture><source media="(max-width: 860px)" srcset="img/scene-sweep-tall.webp"><img src="img/scene-sweep.webp" alt="" loading="lazy"></picture>
+  <div class="stage">
+    <div class="say">
+      <h2>It sweeps up, too</h2>
+      <p>Crow clears out caches and logs, uninstalls apps along with what they leave behind, and finds your biggest files.</p>
+      <p>It shows you everything first. Only files that apps can make again are deleted, plus what’s already in the Trash if you tick it. The rest goes to the Trash.</p>
+    </div>
+    <div class="crow"><video muted loop playsinline preload="none" width="800" height="800" poster="img/sweep.webp" role="img" aria-label="Crow sweeping the floor with a broom"><source src="img/sweep.mov" type="video/quicktime"><source src="img/sweep.webm" type="video/webm"></video></div>
+  </div>
+</section>
+
+<section class="paper" style="--tint:#EFFAF3">
+  <div class="page split">
+    <div id="install">
+      <h2>Getting Crow in</h2>
+      <ol class="steps">
+        <li><h3>Drag Crow into Applications</h3><p>Open the disk image you downloaded and drop Crow on the folder next to it.</p></li>
+        <li><h3>Tell macOS it’s OK</h3><p>Open Crow once. macOS will say it can’t check it for malware, because Crow isn’t notarized by Apple yet. That takes a paid developer account. Close the message, go to System Settings &gt; Privacy &amp; Security, scroll down and click Open Anyway. Or <a href="https://github.com/HEAPTRASH/crow#build">build it yourself</a> from the code.</p></li>
+        <li><h3>Wake it up</h3><p>Switch Crow on under Privacy &amp; Security &gt; Full Disk Access. Until you do, it can’t check your files, so it sleeps.</p></li>
+      </ol>
+    </div>
+    <div id="limits">
+      <h2>What Crow can’t do</h2>
+      <ul class="cant">
+        <li><h3>Know everything</h3><p>It only recognises malware that’s on its lists. A clean scan doesn’t prove a file is safe.</p></li>
+        <li><h3>Stop a program before it opens</h3><p>Apple has to approve apps for that. Crow looks at running programs every two seconds, so it can miss something quick.</p></li>
+        <li><h3>Open what’s locked</h3><p>It can’t look inside archives with a password or encrypted disk images. It tells you when it finds one.</p></li>
+        <li><h3>Pause programs that run as administrator</h3><p>It can only lock up their files, once you type your password.</p></li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<section class="scene" style="--field:#BDB4F0;--shade:#8578CC">
+  <picture><source media="(max-width: 860px)" srcset="img/scene-asleep-tall.webp"><img src="img/scene-asleep.webp" alt="" loading="lazy"></picture>
+  <div class="stage night">
+    <div class="say">
+      <h2>Your files stay on your Mac</h2>
+      <p>Everything is checked right there. Crow only goes online to fetch its bug list from GitHub, and it never uploads anything. Sleep well.</p>
+      <a class="pill main" href="https://github.com/HEAPTRASH/crow/releases/latest/download/Crow.dmg">Download for Mac</a>
+    </div>
+    <div class="crow"><video muted loop playsinline preload="none" width="800" height="800" poster="img/asleep.webp" role="img" aria-label="Crow fast asleep"><source src="img/asleep.mov" type="video/quicktime"><source src="img/asleep.webm" type="video/webm"></video><div class="zzz" aria-hidden="true"><i>Z</i><i>Z</i><i>Z</i></div></div>
+  </div>
+  <footer>
+    <a href="https://github.com/HEAPTRASH/crow/releases">All versions</a>
+    <a href="https://github.com/HEAPTRASH/crow/issues">Report a problem</a>
+    <a href="https://github.com/HEAPTRASH/crow#credits">Credits</a>
+    <a href="https://github.com/HEAPTRASH/crow/blob/main/LICENSE">GPL-3.0</a>
+  </footer>
+</section>
+
+<script>
+// Each crow moves only while you can see it, and not at all if you've asked for less motion.
+const crows = document.querySelectorAll("video"), still = document.getElementById("still"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+let held = false;
+const settle = crow => crow.seen && !held && !calm.matches ? crow.play().catch(() => {}) : crow.pause();
+const eyes = new IntersectionObserver(seen => seen.forEach(({ target, isIntersecting }) => { target.seen = isIntersecting; settle(target); }), { rootMargin: "80px" });
+crows.forEach(crow => eyes.observe(crow));
+calm.addEventListener("change", () => crows.forEach(settle));
+still.hidden = false;
+still.addEventListener("click", () => { held = !held; still.setAttribute("aria-pressed", held); document.body.classList.toggle("held", held); crows.forEach(settle); });
+</script>
+</body>
+</html>
