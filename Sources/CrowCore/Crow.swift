@@ -41,10 +41,13 @@ import Observation
     /// Programs the user allowed even though they look wrong.
     @ObservationIgnored private var excused: Set<Processes.Running> = []
     @ObservationIgnored private var cleared: [URL: Date] = [:]
+    /// Fingerprints the bug list says were flagged by mistake.
+    @ObservationIgnored private var fine: Set<String>
+    private var allowed: Set<String> { kept.union(fine) }
     private var kept: Set<String> { didSet { defaults.set(Array(kept), forKey: "kept") } }
 
-    public init(scanner: MalwareScanner?, behaviour: MalwareScanner? = nil, quarantine: Quarantine, defaults: UserDefaults) {
-        self.scanner = scanner; self.behaviour = behaviour; self.quarantine = quarantine; self.defaults = defaults
+    public init(scanner: MalwareScanner?, behaviour: MalwareScanner? = nil, fine: Set<String> = [], quarantine: Quarantine, defaults: UserDefaults) {
+        self.scanner = scanner; self.behaviour = behaviour; self.fine = fine; self.quarantine = quarantine; self.defaults = defaults
         kept = Set(defaults.stringArray(forKey: "kept") ?? [])
         lastScan = defaults.data(forKey: "lastScan").flatMap { try? JSONDecoder().decode(Scan.self, from: $0) }
         quarantine.purge()
@@ -77,7 +80,7 @@ import Observation
         guard let scanner, job == nil else { return }
         progress = .init()
         job = Task(priority: .utility) {
-            let report = await scanner.sweep(roots, skipping: [quarantine.folder], allowed: kept) { [weak self] in await self?.show($0) }
+            let report = await scanner.sweep(roots, skipping: [quarantine.folder], allowed: allowed) { [weak self] in await self?.show($0) }
             if let untold, !untold.isEmpty { onCatch(untold) }
             untold = nil
             if report.finished {
@@ -99,7 +102,7 @@ import Observation
         // copying a big folder reports every file and folder in it, so check what has piled up in one go
         while let scanner, !waiting.isEmpty {
             let next = Self.topmost(waiting); waiting = []
-            add(await scanner.sweep(next, skipping: [quarantine.folder], allowed: kept) { _ in }.threats)
+            add(await scanner.sweep(next, skipping: [quarantine.folder], allowed: allowed) { _ in }.threats)
         }
     }
     @ObservationIgnored private var waiting: Set<URL> = []
@@ -110,7 +113,10 @@ import Observation
         return files.filter { file in !sequence(first: file.path, next: { $0 == "/" || $0.isEmpty ? nil : ($0 as NSString).deletingLastPathComponent }).dropFirst().contains(where: paths.contains) }
     }
     /// Swaps in a newer bug list.
-    public func load(_ scanner: MalwareScanner, behaviour: MalwareScanner? = nil) { self.scanner = scanner; self.behaviour = behaviour; seen = []; cleared = [:] }
+    public func load(_ scanner: MalwareScanner, behaviour: MalwareScanner? = nil, fine: Set<String> = []) {
+        self.scanner = scanner; self.behaviour = behaviour; self.fine = fine; seen = []; cleared = [:]
+        for threat in caught where isKept(threat) { settle(threat, SIGCONT) }
+    }
     public var ruleCount: Int { scanner?.ruleCount ?? 0 }
 
     /// Checks whatever started since the last look. The first look covers everything.
@@ -119,7 +125,7 @@ import Observation
         guard let scanner, !isNapping else { return }
         let new = running.subtracting(seen); seen = running
         if new.isEmpty { return }
-        let known = cleared, allowed = kept, behaviour = behaviour
+        let known = cleared, allowed = allowed, behaviour = behaviour
         // first, because a script can do its damage faster than a file can be checked
         let acts = await Task.detached(priority: .userInitiated) { behaviour.map { Act.find(in: new, using: $0) } ?? [] }.value
         excused.formIntersection(running)
@@ -182,7 +188,7 @@ import Observation
         // one alert when a scan finds the first bug and one at the end, not hundreds, unless something is frozen now
         if fromScan, untold != nil, !news.contains(where: isPaused) { untold! += news } else { if fromScan, untold == nil { untold = [] }; onCatch(news) }
     }
-    private func isKept(_ threat: Threat) -> Bool { !kept.isEmpty && threat.matches.allSatisfy { (try? MalwareScanner.fingerprint($0)).map(kept.contains) ?? false } }
+    private func isKept(_ threat: Threat) -> Bool { let allowed = allowed; return !allowed.isEmpty && threat.matches.allSatisfy { (try? MalwareScanner.fingerprint($0)).map(allowed.contains) ?? false } }
 
     // MARK: Dealing with bugs
 

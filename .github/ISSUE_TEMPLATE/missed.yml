@@ -1,0 +1,26 @@
+name: Crow missed something
+description: A file you think is malware, but Crow says is clean
+title: "Crow missed something"
+labels: ["missed"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Crow fills this in for you. This page is public, so please don't attach the file or add anything private.
+  - type: textarea
+    id: files
+    attributes:
+      label: Fingerprint of what Crow missed
+      description: In Crow, click "Check one file…", pick the file, then click "Report it". Please leave this as it is, or it can't be added.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: Crow 0.2, macOS 27.0
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Where did it come from, and what makes you think it's malware?

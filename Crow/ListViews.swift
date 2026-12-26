@@ -2,6 +2,9 @@ import CrowCore
 import ServiceManagement
 import SwiftUI
 
+/// Said before every report.
+let reporting = "A report opens on GitHub in your browser with the file’s fingerprint, not its name. Nothing is public until you send it."
+
 /// A title, a line of help, one action and a white card of rows.
 struct ListPage<Action: View, Rows: View>: View {
     let title: String, help: String
@@ -45,6 +48,7 @@ struct Row<Buttons: View>: View {
 
 struct QuarantineView: View {
     @Environment(Crow.self) private var crow
+    @Environment(Lookout.self) private var lookout
     @State private var restoring: Captive?
     @State private var deleting: [Captive] = []
 
@@ -63,7 +67,12 @@ struct QuarantineView: View {
         }
         .confirmationDialog("Put \(restoring?.threat.file.lastPathComponent ?? "") back?", isPresented: Binding { restoring != nil } set: { if !$0 { restoring = nil } }, presenting: restoring) { c in
             Button("Put it back", role: .destructive) { crow.release(c) }
-        } message: { Text("It matches \($0.threat.name). \($0.threat.what). Crow won’t warn you about it again unless it changes.") }
+            Button("Put it back and report a false alarm") {
+                crow.release(c)
+                // if that failed, something else may be in its old place
+                if !crow.captives.contains(where: { $0.id == c.id }) { lookout.report { try Tip.falseAlarm(c.threat, version: $0) } }
+            }
+        } message: { Text("It matches \($0.threat.name). \($0.threat.what). Crow won’t warn you about it again unless it changes. \(reporting)") }
         .confirmationDialog(deleting.count == 1 ? "Delete \(deleting[0].threat.file.lastPathComponent)?" : "Delete all \(deleting.count) bugs?", isPresented: Binding { !deleting.isEmpty } set: { if !$0 { deleting = [] } }) {
             Button("Delete", role: .destructive) { deleting.forEach(crow.delete) }
         } message: { Text("You can’t undo this.") }

@@ -1,0 +1,62 @@
+name: Bug list
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  push:
+    branches: [main]
+    paths: ["BugList/**"]
+  workflow_dispatch:
+  issues:
+    types: [labeled]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  # one at a time. Other labels get a group of their own, or they'd push a waiting run out of the queue
+  group: ${{ github.event_name == 'issues' && github.event.label.name != 'confirmed' && github.run_id || 'bug-list' }}
+jobs:
+  publish:
+    if: github.event_name != 'issues' || github.event.label.name == 'confirmed'
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Take confirmed reports
+        run: Scripts/take-reports.sh > "$RUNNER_TEMP/answers"
+      - name: See what changed
+        id: see
+        run: |
+          commit=$(gh api 'repos/elastic/protections-artifacts/commits?path=yara/rules&per_page=1' --jq '.[0].sha')
+          state="Elastic $commit, Crow $(cat BugList/* | shasum -a 256 | cut -c1-16)"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"; echo "state=$state" >> "$GITHUB_OUTPUT"
+          if [ "$(gh release view bug-list --json body --jq .body 2>/dev/null)" = "$state" ]; then echo "same=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Build, try out on the runner's own programs, and sign
+        if: steps.see.outputs.same != 'true'
+        env:
+          CROW_SIGNING_KEY: ${{ secrets.CROW_SIGNING_KEY }}
+          COMMIT: ${{ steps.see.outputs.commit }}
+        run: Scripts/update-rules.sh "$COMMIT" /Applications /bin /sbin /usr /Library /System/Applications /System/Library/CoreServices
+      - name: Save
+        if: steps.see.outputs.same != 'true'
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add BugList Crow/Rules; git commit -qm "Update the bug list"; git pull -q --rebase; git push -q
+      - name: Publish
+        if: steps.see.outputs.same != 'true'
+        env:
+          STATE: ${{ steps.see.outputs.state }}
+        run: |
+          gh release view bug-list >/dev/null 2>&1 || gh release create bug-list --title "Bug list" --notes "" --latest=false
+          gh release upload bug-list Crow/Rules/bugs.crow Crow/Rules/elastic-LICENSE.txt --clobber
+          gh release edit bug-list --notes "$STATE"
+      - name: Answer the reports
+        run: |
+          while IFS=$'\t' read -r verdict issue words; do
+            gh issue comment "$issue" --body "$words"
+            # without the label, reopening it can't put it back on the list
+            gh issue edit "$issue" --remove-label confirmed
+            if [ "$verdict" = added ]; then gh issue close "$issue"; fi
+          done < "$RUNNER_TEMP/answers"

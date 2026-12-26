@@ -6,7 +6,9 @@ public struct BugList: Codable, Sendable {
     public let date: Date
     /// Rules for files, and rules for what programs do.
     public let files, behaviour: Data
-    public init(date: Date, files: Data, behaviour: Data) { self.date = date; self.files = files; self.behaviour = behaviour }
+    /// Fingerprints of files that were flagged by mistake. Missing in lists made before Crow 0.2.
+    public var fine: Set<String>?
+    public init(date: Date, files: Data, behaviour: Data, fine: Set<String>? = nil) { self.date = date; self.files = files; self.behaviour = behaviour; self.fine = fine }
 
     /// The other half of the key in ~/.crow/signing-key.
     public static let key = try! Curve25519.Signing.PublicKey(rawRepresentation: Data(base64Encoded: "pESaJ8uHtdHEaWCioA0ey+b9z5DWAFpA2oRP3GnOrO8=")!)
@@ -20,11 +22,11 @@ public struct BugList: Codable, Sendable {
         guard sealed.count > 64, key.isValidSignature(sealed.prefix(64), for: sealed.dropFirst(64)) else { throw MalwareScanner.Failure(errorDescription: "The bug list isn’t signed by Crow.") }
         self = try PropertyListDecoder().decode(Self.self, from: NSData(data: sealed.dropFirst(64)).decompressed(using: .lzfse) as Data)
     }
-    /// Throws if a rule is broken or blames a program that's known to be fine.
-    public func tryOut(on innocent: [URL]) async throws {
+    /// Throws if a rule is broken or blames a program that's known to be fine. Whoever makes the list tries it on macOS's own files too.
+    public func tryOut(on innocent: [URL], sparingApple: Bool = true) async throws {
         _ = try MalwareScanner(rules: [behaviour])
-        let report = try await MalwareScanner(rules: [files]).sweep(innocent, skipping: [], allowed: []) { _ in }
-        guard report.threats.isEmpty else { throw MalwareScanner.Failure(errorDescription: "The bug list blames \(report.threats.map(\.file.path).joined(separator: ", ")).") }
+        let report = try await MalwareScanner(rules: [files], sparesApple: sparingApple).sweep(innocent, skipping: [], allowed: fine ?? []) { _ in }
+        guard report.threats.isEmpty else { throw MalwareScanner.Failure(errorDescription: "The bug list blames \(report.threats.map { "\($0.file.path) (\($0.rule))" }.joined(separator: ", ")).") }
     }
 }
 

@@ -19,8 +19,9 @@ public struct Threat: Identifiable, Hashable, Codable, Sendable {
     public var name: String { family?.name ?? publicRule?.name ?? "Known Mac malware" }
     public var what: String { family?.what ?? publicRule?.what ?? "It’s on Apple’s list of Mac malware" }
 
-    /// Elastic's rules are named like MacOS_Trojan_Metasploit_6cab0ec0.
+    /// Files people reported have rules of their own. Elastic's rules are named like MacOS_Trojan_Metasploit_6cab0ec0.
     private var publicRule: (name: String, what: String)? {
+        if rule.hasPrefix("Reported_") { return ("Reported malware", "Somebody else who uses Crow found it") }
         let parts = rule.split(separator: "_")
         guard parts.count >= 4, ["macos", "multi"].contains(parts[0].lowercased()) else { return nil }
         let what = switch parts[1] {

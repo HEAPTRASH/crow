@@ -31,6 +31,23 @@ import Testing
         try nest.file("a", Nest.bug + " changed"); await fullScan()
         #expect(crow.caught.map(\.file) == [f])
     }
+    @Test func aFalseAlarmGoesAwayWithTheNextBugList() async throws {
+        let f = try nest.file("a", Nest.bug); try nest.file("b", Nest.bug + "!"); await fullScan()
+        #expect(crow.caught.count == 2)
+        crow.load(try nest.scanner(), fine: [try MalwareScanner.fingerprint(f)])
+        #expect(crow.caught.map(\.file.lastPathComponent) == ["b"])
+        await fullScan()
+        #expect(crow.caught.map(\.file.lastPathComponent) == ["b"])
+        // the list decides, not something Crow remembered: once it's off the list, it's caught again
+        crow.load(try nest.scanner()); await fullScan()
+        #expect(crow.caught.count == 2)
+    }
+    @Test func aFalseAlarmInsideAZipGoesAwayToo() async throws {
+        try nest.file("in/a", Nest.bug); try nest.run("/usr/bin/zip", "-qr", "a.zip", "in"); let zip = nest.dir.appending(path: "a.zip")
+        crow.load(try nest.scanner(), fine: [try MalwareScanner.fingerprint(zip)])
+        crow.scan([zip], full: false); await crow.job?.value
+        #expect(crow.caught.isEmpty); #expect(crow.lastCheck?.checked == 1)
+    }
     @Test func keepingAFileDuringAScanSticks() async throws {
         try nest.file("a", Nest.bug); var told = 0; crow.onCatch = { [crow] in told += 1; $0.forEach(crow.keep) }
         await fullScan()

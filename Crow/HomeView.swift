@@ -24,10 +24,12 @@ struct HomeView: View {
         .fileImporter(isPresented: $picking, allowedContentTypes: [.item, .folder], allowsMultipleSelection: true) { if case .success(let urls) = $0 { crow.scan(urls, full: false) } }
         .confirmationDialog("Keep \(keeping?.file.lastPathComponent ?? "")?", isPresented: Binding { keeping != nil } set: { if !$0 { keeping = nil } }, presenting: keeping) { threat in
             Button("Keep it", role: .destructive) { crow.keep(threat) }
-        } message: { Text("It matches \($0.name). \($0.what). Crow won’t warn you about this file again unless it changes.") }
+            Button("Keep it and report a false alarm") { crow.keep(threat); lookout.report { try Tip.falseAlarm(threat, version: $0) } }
+        } message: { Text("It matches \($0.name). \($0.what). Crow won’t warn you about this file again unless it changes. \(reporting)") }
         .confirmationDialog("Let it run?", isPresented: Binding { allowing != nil } set: { if !$0 { allowing = nil } }, presenting: allowing) { act in
             Button("Let it run", role: .destructive) { crow.allow(act) }
-        } message: { Text("\($0.what). Only do this if you know where it came from. If it was running in Terminal, type fg there to carry on.") }
+            Button("Let it run and report a false alarm") { crow.allow(act); lookout.report { [name = act.name] in try Tip.falseAlarm(rule: name, version: $0) } }
+        } message: { Text("\($0.what). Only do this if you know where it came from. If it was running in Terminal, type fg there to carry on. A report opens on GitHub in your browser. It says which rule paused it, not the command. Nothing is public until you send it.") }
     }
 
     @ViewBuilder private var allClear: some View {
@@ -39,7 +41,14 @@ struct HomeView: View {
                 title(found(checked) > 0 ? "All dealt with" : checked.unreadable > 0 ? "No bugs found" : "Clean")
                 words("Crow checked \(checked.checked == 1 ? "the file" : "the \(files(checked.checked))") you picked and \(result(checked)).\(skipped(checked))")
             }
-            if let file = crow.checkedFile { SignerText(path: file.path, onlyIfSigned: true) }
+            if let file = crow.checkedFile {
+                VStack(alignment: .leading, spacing: 0) {
+                    SignerText(path: file.path, onlyIfSigned: true)
+                    if found(checked) == 0, Tip.program(file) != nil {
+                        Button("Think it’s a bug? Report it") { lookout.report { try Tip.missed(file, version: $0) } }.buttonStyle(TextButton()).padding(.horizontal, -12).help(reporting)
+                    }
+                }
+            }
         } else if let scan = crow.lastScan {
             title("All clear"); words("Crow checked \(files(scan.checked)) \(scan.date.formatted(.relative(presentation: .named))) and \(result(scan)).\(skipped(scan))")
         } else {
@@ -57,7 +66,7 @@ struct HomeView: View {
         .font(.crow(16)).padding(.top, 14)
     }
     private func found(_ scan: Crow.Scan) -> Int { scan.found ?? 0 }
-    private func result(_ scan: Crow.Scan) -> String { found(scan) == 0 ? "found no bugs" : "found \(bugs(found(scan))). You’ve dealt with \(found(scan) == 1 ? "it" : "them")" }
+    private func result(_ scan: Crow.Scan) -> String { found(scan) == 0 ? "found no bugs" : "found \(bugs(found(scan))). There’s nothing left to deal with" }
     /// Never let "all clear" hide files Crow couldn't open, like zips with a password.
     private func skipped(_ scan: Crow.Scan) -> String { scan.unreadable == 0 ? "" : " It couldn’t fully check \(files(scan.unreadable)), because they’re locked or won’t open." }
 

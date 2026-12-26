@@ -19,7 +19,7 @@
 - **Shows who's paying attention**: apps that read every key you type or use the microphone, and whether the camera is on.
 - **Tidies up**: clears caches and logs, uninstalls apps along with what they leave behind, and finds big files. Only things apps rebuild are deleted, plus what's already in the Trash if you tick it. Everything else goes to the Trash.
 
-Your files are only ever checked on your Mac. The one thing Crow does online is look for a newer bug list on GitHub. It never uploads anything.
+Your files are only ever checked on your Mac. The one thing Crow does online is look for a newer bug list on GitHub. It never uploads anything. If you report a file, Crow only fills in a form in your browser, and nothing is public until you send it.
 
 ## Install
 
@@ -40,6 +40,15 @@ This is an early version. Keep your backups.
 - It can't look inside password-protected archives or encrypted disk images, and says so when it finds one. Installers that use Apple's newer pbzx compression are only checked from the outside.
 - macOS doesn't say which app is using the camera, so neither does Crow.
 
+## Report a file
+
+This comes with Crow 0.2.
+
+- **Crow missed something:** click **Check one file…**, pick it, then click **Report it**.
+- **Crow is wrong about a file:** click **Keep** or **Restore**, then choose to report a false alarm.
+
+Both open a GitHub form with the file's fingerprint, not the file, its name or where it is. You need a GitHub account, and anyone can read what you send. Once somebody has checked your report, every Crow gets the answer with its next bug list.
+
 ## Build
 
 Open `Crow.xcodeproj` in Xcode 27, pick your own team under Signing, and run.
@@ -51,7 +60,12 @@ Open `Crow.xcodeproj` in Xcode 27, pick your own team under Signing, and run.
 
 Apple's rules update with macOS. The rest is `Crow/Rules/bugs.crow`: Elastic's rules plus `BugList/behaviour.yar`, compressed and signed. Every four hours Crow looks for a newer one in the [`bug-list` release](https://github.com/HEAPTRASH/crow/releases/tag/bug-list). It only accepts lists signed with Crow's key, and refuses one that blames macOS's own programs.
 
-- `Scripts/update-rules.sh` builds a new list from the latest Elastic rules.
+- Every six hours a [job](.github/workflows/bug-list.yml) looks for new Elastic rules and confirmed reports, tries the new list out on a clean Mac, signs it and publishes it.
+- To confirm a report, look its fingerprint up on [VirusTotal](https://www.virustotal.com) first, then give the report the `confirmed` label. The job adds it to `BugList/reported.txt` and closes the report. It refuses reports that were edited after they were sent. To take a file off the list, delete its line.
+  - If it says "main program of an app", check that the fingerprint isn't a launcher that good apps use too, like the ones from Platypus or Java.
+  - If the job fails with "The bug list blames", somebody reported a normal program. Remove `confirmed` from the report with that fingerprint.
+  - GitHub pauses the job after 60 days without any change to the project, and sends an email first. **Enable workflow** on the Actions page starts it again.
+- `Scripts/update-rules.sh` does the same on your own Mac, without publishing.
 - `swift run crow-feed key` makes a signing key in `~/.crow/signing-key` and prints the public half, which goes in `Sources/CrowCore/Feed.swift`. You only need this for your own version of Crow. Keep the key private and backed up: without it, installed copies can't get new lists.
 
 ## The crow

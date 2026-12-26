@@ -20,6 +20,13 @@ import Testing
         #expect(feed.newest()?.date == list(2).date)
         #expect(feed.newest()?.files == Nest.rules)
     }
+    @Test func olderListsAndOlderAppsStillWork() throws {
+        // Crow 0.1 knows only these three
+        struct Old: Codable { let date: Date, files: Data, behaviour: Data }
+        let old = try PropertyListEncoder().encode(Old(date: .now, files: Nest.rules, behaviour: Nest.rules)), new = try PropertyListEncoder().encode(BugList(date: .now, files: Nest.rules, behaviour: Nest.rules, fine: ["x"]))
+        #expect(try PropertyListDecoder().decode(BugList.self, from: old).fine == nil)
+        #expect(try PropertyListDecoder().decode(Old.self, from: new).files == Nest.rules)
+    }
     @Test func nothingHappensWhenTheListIsTheSame() async throws {
         try put(list(1), "bundled"); try put(list(1), "online")
         #expect(try await feed.update() == nil)
@@ -48,6 +55,11 @@ import Testing
         try put(list(1), "bundled"); try put(list(2, Data(#"rule Oops { strings: $a = "good program" condition: $a }"#.utf8)), "online")
         await #expect(throws: (any Error).self) { try await feed.update() }
         #expect(feed.newest()?.date == list(1).date)
+    }
+    @Test func aConfirmedFalseAlarmUnblocksTheList() async throws {
+        let rule = Data(#"rule Oops { strings: $a = "good program" condition: $a }"#.utf8), fine = try MalwareScanner.fingerprint(nest.dir.appending(path: "innocent/ls"))
+        try put(list(1), "bundled"); try put(BugList(date: list(2).date, files: rule, behaviour: Nest.rules, fine: [fine]), "online")
+        #expect(try await feed.update()?.fine == [fine])
     }
     @Test func aListWithBrokenRulesIsRefused() async throws {
         try put(list(1), "bundled"); try put(list(2, Data("rule { nope".utf8)), "online")

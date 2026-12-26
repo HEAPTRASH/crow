@@ -1,0 +1,2 @@
+# Files people reported through Crow and somebody confirmed: bad or fine, fingerprint, size, number of the report.
+# The bug list job adds to this when a report gets the "confirmed" label. To take one back, delete its line.

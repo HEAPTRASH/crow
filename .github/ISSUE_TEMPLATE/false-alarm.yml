@@ -1,0 +1,30 @@
+name: False alarm
+description: Crow flagged something that's fine
+title: "False alarm"
+labels: ["false alarm"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Crow fills this in for you. This page is public, so please don't attach the file or add anything private.
+  - type: textarea
+    id: files
+    attributes:
+      label: Fingerprint of what Crow flagged by mistake
+      description: In Crow, click "Keep" or "Restore", then "report a false alarm". Please leave this as it is, or it can't be added. It stays empty if Crow paused a program for what it did.
+    validations:
+      required: false
+  - type: input
+    id: rule
+    attributes:
+      label: Rule
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: Crow 0.2, macOS 27.0
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: What is it, and where can other people get it?

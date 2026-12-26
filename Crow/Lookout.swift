@@ -22,28 +22,37 @@ import UserNotifications
         var quarantine = Quarantine(folder: .applicationSupportDirectory.appending(path: "Crow/Quarantine"))
         quarantine.asAdmin = { command in try MainActor.assumeIsolated { try Lookout.runAsAdmin(command) } }
         let rules = Self.newestRules()
-        crow = Crow(scanner: rules.files, behaviour: rules.behaviour, quarantine: quarantine, defaults: .standard)
+        crow = Crow(scanner: rules.files, behaviour: rules.behaviour, fine: rules.fine, quarantine: quarantine, defaults: .standard)
         bugListDate = rules.date
     }
 
     private static let feed = Feed(bundled: Bundle.main.url(forResource: "bugs", withExtension: "crow"), saved: .applicationSupportDirectory.appending(path: "Crow/bugs.crow"),
                                    source: URL(string: "https://github.com/HEAPTRASH/crow/releases/download/bug-list/bugs.crow")!)
 
-    private static func newestRules() -> (files: MalwareScanner?, behaviour: MalwareScanner?, date: Date?) {
+    private static func newestRules() -> (files: MalwareScanner?, behaviour: MalwareScanner?, fine: Set<String>, date: Date?) {
         let apple = MalwareScanner.appleRules(), own = feed.newest()
         // without Apple's list there's too little left to call a scan
         let files = apple.isEmpty ? nil : try? MalwareScanner(rules: apple + (own.map { [$0.files] } ?? []))
-        return (files, own.flatMap { try? MalwareScanner(rules: [$0.behaviour]) }, [MalwareScanner.appleRulesDate, own?.date].compactMap { $0 }.max())
+        return (files, own.flatMap { try? MalwareScanner(rules: [$0.behaviour]) }, own?.fine ?? [], [MalwareScanner.appleRulesDate, own?.date].compactMap { $0 }.max())
     }
     /// macOS updates Apple's list on its own, often while Crow is running.
-    private func reloadRules() {
+    private func reloadRules(isNew: Bool = false) {
         let newest = Self.newestRules()
-        guard newest.date != bugListDate, let files = newest.files else { return }
-        crow.load(files, behaviour: newest.behaviour); bugListDate = newest.date
+        // the date is that of the newer list, so it can stay the same when the other one changes
+        guard isNew || newest.date != bugListDate, let files = newest.files else { return }
+        crow.load(files, behaviour: newest.behaviour, fine: newest.fine); bugListDate = newest.date
     }
     func updateRules() async {
-        do { if try await Self.feed.update() != nil { reloadRules() }; updateProblem = nil } catch { updateProblem = error.localizedDescription }
+        do { if try await Self.feed.update() != nil { reloadRules(isNew: true) }; updateProblem = nil } catch { updateProblem = error.localizedDescription }
         lastUpdateCheck = .now
+    }
+
+    /// Fills in a report in the browser. The user reads it, then sends it or doesn't.
+    func report(_ link: @escaping @Sendable (_ version: String) throws -> URL) {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        Task {
+            do { NSWorkspace.shared.open(try await Task.detached { try link(version) }.value) } catch { crow.problem = "Crow couldn’t fill in the report. \(error.localizedDescription)" }
+        }
     }
 
     private static func runAsAdmin(_ command: String) throws {
