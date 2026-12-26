@@ -18,6 +18,7 @@ jobs:
   publish:
     if: github.event_name != 'issues' || github.event.label.name == 'confirmed'
     runs-on: macos-26-intel # the Apple silicon ones are often all taken
+    timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -38,7 +39,11 @@ jobs:
         env:
           CROW_SIGNING_KEY: ${{ secrets.CROW_SIGNING_KEY }}
           COMMIT: ${{ steps.see.outputs.commit }}
-        run: Scripts/update-rules.sh "$COMMIT" /Applications /bin /sbin /usr /Library /System/Applications /System/Library/CoreServices
+        # the runner has ten Xcodes and their simulators, which would take hours. One Xcode's tools will do
+        run: |
+          tools=$(xcode-select -p)
+          find /Applications -maxdepth 1 -name '*.app' ! -name 'Xcode*' -print0 | xargs -0 Scripts/update-rules.sh "$COMMIT" \
+            /bin /sbin /usr /Library/Apple /Library/Frameworks /System/Applications /System/Library/CoreServices "$tools/usr" "$tools/Toolchains"
       - name: Save
         if: steps.see.outputs.same != 'true'
         run: |
