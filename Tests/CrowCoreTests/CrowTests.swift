@@ -91,6 +91,16 @@ import Testing
         #expect(crow.caught.count == 1)
         #expect(told == 1)
     }
+    @Test func aFolderFullOfArrivalsIsCheckedOnce() async throws {
+        try nest.file("pack/in/a", Nest.bug); var told = 0; crow.onCatch = { told += $0.count }
+        #expect(Crow.topmost([nest.dir.appending(path: "pack/in/a"), nest.dir.appending(path: "pack/in"), nest.dir.appending(path: "pack"), nest.dir.appending(path: "packet")]).map(\.lastPathComponent).sorted() == ["pack", "packet"])
+        // everything that lands during a check waits for the next one, and nothing is forgotten
+        let late = try nest.file("late", Nest.bug)
+        async let first: Void = crow.arrived([nest.dir.appending(path: "pack")]); async let second: Void = crow.arrived([late])
+        _ = await (first, second)
+        for _ in 0..<100 where crow.caught.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(crow.caught.count == 2); #expect(told == 2)
+    }
     @Test func onlyNewStartupItemsRaiseAnAlert() throws {
         func add(_ n: String) throws { try PropertyListSerialization.data(fromPropertyList: ["Label": n, "Program": "/bin/ls", "RunAtLoad": true], format: .xml, options: 0).write(to: nest.dir.appending(path: "\(n).plist")) }
         try add("old"); #expect(crow.refreshStartup(StartupItem.all(in: [nest.dir])).isEmpty)

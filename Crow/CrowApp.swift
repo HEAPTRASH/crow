@@ -26,7 +26,7 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let lookout = Lookout(), tidy = Tidy()
-    func applicationDidFinishLaunching(_: Notification) { lookout.start() }
+    func applicationDidFinishLaunching(_: Notification) { DiskImage.cleanUp(); lookout.start() }
     func applicationDidBecomeActive(_: Notification) { lookout.start() }
     // closing the window leaves Crow on watch in the menu bar
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { false }

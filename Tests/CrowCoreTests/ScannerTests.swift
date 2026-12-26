@@ -140,4 +140,14 @@ import Testing
         #expect(report.threats.map(\.file.lastPathComponent) == ["a.dmg"])
         #expect(!DiskImage.leftovers())
     }
+    @Test(.timeLimit(.minutes(1))) func clearsAwayAnImageLeftOpenByACrash() throws {
+        try nest.file("in/a"); try #require(try nest.run("/usr/bin/hdiutil", "create", "-quiet", "-srcfolder", "in", "-volname", "Crow Test", "a.dmg") == 0)
+        let work = nest.dir.appending(path: "crow-image-x"); try FileManager.default.createDirectory(at: work.appending(path: "mounts"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: nest.dir.appending(path: "a.dmg"), to: work.appending(path: "copy.dmg"))
+        try #require(try nest.run("/usr/bin/hdiutil", "attach", "-quiet", "-readonly", "-nobrowse", "-mountrandom", work.appending(path: "mounts").path, work.appending(path: "copy.dmg").path) == 0)
+        let mine = try nest.file("crow-image-notes/keep me"), live = nest.dir.appending(path: "crow-image-\(getpid())-x"); try FileManager.default.createDirectory(at: live, withIntermediateDirectories: true)
+        DiskImage.cleanUp(in: nest.dir)
+        #expect(!nest.exists(work)); #expect(nest.exists(mine)); #expect(nest.exists(live));   // another Crow is still busy with that one
+        #expect(nest.exists(nest.dir.appending(path: "a.dmg")))
+    }
 }

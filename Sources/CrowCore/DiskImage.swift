@@ -2,7 +2,7 @@ import Foundation
 
 /// Looks inside disk images by mounting a private, read-only, hidden copy.
 // shortcut: hdiutil is deprecated from macOS 27, switch to `diskutil image attach` once older systems are dropped
-enum DiskImage {
+public enum DiskImage {
     private static let prefix = "crow-image-"
     private static let oneAtATime = NSLock()
 
@@ -14,7 +14,7 @@ enum DiskImage {
 
     /// The first rule that anything inside matches.
     static func search(_ image: URL, check: (URL) -> String?) throws -> String? {
-        let work = FileManager.default.temporaryDirectory.appending(path: prefix + UUID().uuidString)
+        let work = FileManager.default.temporaryDirectory.appending(path: "\(prefix)\(getpid())-\(UUID().uuidString)")
         let copy = work.appending(path: "copy.dmg"), mounts = work.appending(path: "mounts")
         try FileManager.default.createDirectory(at: mounts, withIntermediateDirectories: true)
         defer { unlink(copy.path); rmdir(mounts.path); rmdir(work.path) }   // never recursive: a stuck mount must not be walked into
@@ -34,17 +34,31 @@ enum DiskImage {
         return nil
     }
 
+    /// Closes images that were still open when Crow quit or crashed. Call it before the first scan.
+    public static func cleanUp(in folder: URL = FileManager.default.temporaryDirectory) {
+        func inside(_ folder: URL) -> [URL] { (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] }
+        for work in inside(folder) where work.lastPathComponent.hasPrefix(prefix) {
+            // the number says whose it is, and another copy of Crow may still be busy with it
+            if let owner = pid_t(work.lastPathComponent.dropFirst(prefix.count).prefix { $0 != "-" }), kill(owner, 0) == 0 { continue }
+            let mounts = work.appending(path: "mounts")
+            for volume in inside(mounts) { _ = try? run("detach", "-force", volume.path) }
+            unlink(work.appending(path: "copy.dmg").path); rmdir(mounts.path); rmdir(work.path)
+        }
+    }
+
     static func leftovers() -> Bool {
         let temporary = (try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? []
-        return temporary.contains { $0.hasPrefix(prefix) }
+        return temporary.contains { $0.hasPrefix("\(prefix)\(getpid())-") }
     }
 
     private static func run(_ arguments: String...) throws -> String {
         let process = Process(), output = Pipe(), input = Pipe()
         process.executableURL = URL(filePath: "/usr/bin/hdiutil"); process.arguments = arguments
         process.standardOutput = output; process.standardError = FileHandle.nullDevice; process.standardInput = input
+        // some images ask to accept a licence. Answer before it starts: writing to a program that has already ended would kill Crow
+        try? input.fileHandleForWriting.write(contentsOf: Data("Y\n".utf8))
         try process.run()
-        try? input.fileHandleForWriting.write(contentsOf: Data("Y\n".utf8)); try? input.fileHandleForWriting.close()   // some images ask to accept a licence
+        try? input.fileHandleForWriting.close()
         let timeout = DispatchWorkItem { process.terminate() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: timeout)
         let text = output.fileHandleForReading.readDataToEndOfFile()

@@ -92,8 +92,22 @@ import Observation
 
     /// Files that just landed in a watched folder.
     public func arrived(_ files: [URL]) async {
-        guard let scanner, !isNapping else { return }
-        add(await scanner.sweep(files, skipping: [quarantine.folder], allowed: kept) { _ in }.threats)
+        guard !isNapping else { return }
+        waiting.formUnion(files)
+        if isChecking { return }   // whoever is checking takes these next
+        isChecking = true; defer { isChecking = false }
+        // copying a big folder reports every file and folder in it, so check what has piled up in one go
+        while let scanner, !waiting.isEmpty {
+            let next = Self.topmost(waiting); waiting = []
+            add(await scanner.sweep(next, skipping: [quarantine.folder], allowed: kept) { _ in }.threats)
+        }
+    }
+    @ObservationIgnored private var waiting: Set<URL> = []
+    @ObservationIgnored private var isChecking = false
+    /// Leaves out whatever is inside another folder on the list.
+    static func topmost(_ files: Set<URL>) -> [URL] {
+        let paths = Set(files.map(\.path))
+        return files.filter { file in !sequence(first: file.path, next: { $0 == "/" || $0.isEmpty ? nil : ($0 as NSString).deletingLastPathComponent }).dropFirst().contains(where: paths.contains) }
     }
     /// Swaps in a newer bug list.
     public func load(_ scanner: MalwareScanner, behaviour: MalwareScanner? = nil) { self.scanner = scanner; self.behaviour = behaviour; seen = []; cleared = [:] }
