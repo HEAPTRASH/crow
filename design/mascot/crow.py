@@ -1,5 +1,5 @@
 """Builds the Crow mascot: paints textures, models + unwraps, cel-shades, audits clipping, renders every pose.
-Run:  /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P design/mascot/crow.py [-- draft]
+Run:  /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P design/mascot/crow.py [-- [draft] [poses to render, or all]]
 """
 import base64, bpy, bmesh, math, os, random, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -127,9 +127,43 @@ def straw_art():
                 ((-1.0, "#C4913A", .07), (-.75, "#F6DC95", .06), (-.5, "#C4913A", .08), (-.25, "#F6DC95", .05), (0, "#C4913A", .07), (.25, "#F6DC95", .07), (.5, "#C4913A", .06), (.75, "#F6DC95", .05), (1.0, "#C4913A", .08)))
     return s + '<path d="M-1.2 -.30 Q0 -.14 1.2 -.30" fill="none" stroke="#D8573C" stroke-width=".13"/>'
 
+def edge(k, pf):
+    """the outline seen from the front, k times as big"""
+    pts = [(math.cos(a), math.sin(a)) for a in np.linspace(0, math.tau, 97)[:-1]]
+    return "M" + " L".join(f"{x*k/(abs(x)**pf+abs(y)**pf)**(1/pf):.3f} {y*k/(abs(x)**pf+abs(y)**pf)**(1/pf):.3f}" for x, y in pts) + " Z"
+
+def rim_art(pf, metal, shine, n=14):
+    s = f'<path d="{edge(1.02, pf)}" fill="none" stroke="{INK}" stroke-width=".46"/><path d="{edge(1.02, pf)}" fill="none" stroke="{metal}" stroke-width=".40"/>'
+    for i in range(n):
+        a = math.tau * (i + .5) / n; x, y = math.cos(a), math.sin(a); k = .915 / (abs(x)**pf + abs(y)**pf)**(1 / pf)
+        s += f'<circle cx="{x*k:.3f}" cy="{y*k:.3f}" r=".040" fill="{INK}"/><circle cx="{x*k-.008:.3f}" cy="{y*k-.010:.3f}" r=".026" fill="{shine}"/>'
+    return s
+
+def round_art():
+    return "".join(f'<path d="M{x} -2 V2" stroke="#6E371E" stroke-width=".035"/>' for x in (-.62, -.21, .21, .62)) + wood_art() + rim_art(2, "#A9B5D3", "#F4F7FF", 12)
+
+def heater_art(light, dark, line):
+    """quartered, with one of the crow's own feathers on it"""
+    s = f'<rect x="-2" y="-2" width="4" height="4" fill="{light}"/><path d="M0 -2 H2 V-.10 H0 Z M-2 -.10 H0 V2 H-2 Z" fill="{dark}"/><path d="M0 -2 V2 M-2 -.10 H2" stroke="{line}" stroke-width=".045"/>'
+    s += (f'<g transform="translate(.02 -.12) rotate(28) scale(.56)" stroke="{INK}" stroke-linejoin="round" stroke-linecap="round"><path d="M.10 1.42 Q.02 1.1 0 .72" fill="none" stroke-width=".15"/>'
+          f'<path d="M0 .82 C-.26 .84 -.42 .70 -.46 .46 L-.24 .40 L-.52 .26 C-.56 -.14 -.40 -.82 .10 -1.24 C.42 -.90 .52 -.52 .48 -.20 L.24 -.10 L.47 .02 C.44 .42 .28 .74 0 .82 Z" fill="#FBF8F1" stroke-width=".13"/>'
+          f'<path d="M0 .82 Q-.04 -.10 .08 -.80" fill="none" stroke-width=".085"/></g>')
+    return s + rim_art(5, "#F3B93F", "#FFF6D6")
+
+def card_art(bar, back, word="AD"):
+    """somebody else's window: a bar with a cross to close it, and an ad nobody asked for"""
+    return (f'<rect x="-2" y="-2" width="4" height="4" fill="#FBF8F1"/><rect x="-2" y="-2" width="4" height="1.46" fill="{bar}"/><path d="M-2 -.54 H2" stroke="{INK}" stroke-width=".07"/>'
+            + "".join(f'<circle cx="{x}" cy="-.76" r=".075" fill="#FBF8F1"/>' for x in (-.74, -.50)) + f'<path d="M.60 -.86 L.78 -.66 M.78 -.86 L.60 -.66" stroke="{INK}" stroke-width=".085" stroke-linecap="round"/>'
+            f'<rect x="-.74" y="-.34" width="1.48" height="1.10" rx=".14" fill="{back}"/><text transform="translate(0 .56) scale(.78 1)" text-anchor="middle" font-family="ui-rounded, system-ui" font-weight="900" font-size=".98" fill="{INK}">{word}</text>')
+
+def steel_art():
+    s = "".join(f'<path d="{edge(k, 4)}" fill="none" stroke="#DCE4F4" stroke-width=".03"/>' for k in (.45, .72)) + '<path d="M0 -2 V2" stroke="#8C99BE" stroke-width=".16"/><path d="M-.03 -2 V2" stroke="#E6ECF8" stroke-width=".05"/>'
+    return s
+
 EYES = {  # name: (pupil x, z, radius, highlight offset, brow shade)
     "eye_open_L": (.10, .03, .66), "eye_open_R": (-.10, .03, .66), "eye_wow_L": (.32, -.36, .44), "eye_wow_R": (-.32, -.36, .44),
-    "eye_scan_L": (.18, -.20, .56, (-.38, -.02)), "eye_scan_R": (-.06, .0, .60)}
+    "eye_scan_L": (.18, -.20, .56, (-.38, -.02)), "eye_scan_R": (-.06, .0, .60),
+    "eye_ads_L": (.36, .06, .50), "eye_ads_R": (.10, -.10, .50), "eye_brave_L": (.16, -.10, .60), "eye_brave_R": (-.16, -.10, .60)}
 
 PAINT = []
 def add(*a): PAINT.append(a)
@@ -141,6 +175,8 @@ add("lid_shut", f'<path d="M-.68 .10 Q0 .86 .68 .10" fill="none" stroke="{INK}" 
 add("shell", shell_art(), "#A6D544"); add("bughead", bughead_art(), "#33501C"); add("bugleg", "", "#33501C", 64)
 add("wood", wood_art(), "#A9643C"); add("gold", gold_art(), "#F3B93F")
 add("straw", straw_art(), "#E6BE62", 1024); add("dust", "", "#EFE9DA", 64)
+add("shield_round", round_art(), "#A9643C"); add("shield", heater_art("#8CCBFF", "#2F62C8", INK), "#8CCBFF"); add("shield_strong", heater_art("#FF8B6B", "#B8323C", INK), "#FF8B6B"); add("steel", steel_art(), "#B4C0DA"); add("plume", feather_art("#A32A36", ["#FF8B6B", "#FFB39B", "#F47250"], "#FFD9CC"), "#D24A44")
+add("card_a", card_art("#FF8B6B", "#FFD766"), "#D8CFBF", 1024); add("card_b", card_art("#A6D544", "#F0A3B4"), "#D8CFBF", 1024); add("card_c", card_art("#8CCBFF", "#A6D544", "%"), "#D8CFBF", 1024)
 for n, a in EYES.items(): add(n, eye_art(*a), "#FBF8F1", 1024)
 with ThreadPoolExecutor(5) as ex: list(ex.map(lambda a: paint(*a), PAINT))
 
@@ -203,6 +239,8 @@ M = {"body": cel("Plumage body", "body", rim=.8), "feather": cel("Plumage", "fea
      "shell": cel("Beetle shell", "shell", ("#F6FFD8", .95), .975), "bughead": cel("Beetle head", "bughead"), "bugleg": cel("Beetle leg", "bugleg"),
      "straw": cel("Straw", "straw"), "dust": cel("Dust", "dust"),
      "wood": cel("Walnut", "wood", ("#F0B58A", .7), .985), "gold": cel("Brass", "gold", ("#FFF6D6", .95), .965)}
+M |= {"shield_round": cel("Shield round", "shield_round", ("#F0B58A", .5), .985), "shield": cel("Shield", "shield", ("#E9F6FF", .85), .985), "shield_strong": cel("Shield strong", "shield_strong", ("#FFE3D8", .85), .985), "steel": cel("Steel", "steel", ("#FFFFFF", .9), .975), "plume": cel("Plume", "plume", ("#FFC9B8", .6), .975)}
+for n in ("card_a", "card_b", "card_c"): M[n] = cel(n, n)
 for n in EYES: M[n] = cel(n, n)
 
 # ---------------------------------------------------------------- modelling
@@ -234,7 +272,7 @@ def tube(name, part, pts, m, th, parent, line=.010):
     me.materials.clear(); me.materials.append(M[m]); me.name = name; me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); return link(bpy.data.objects.new(name, me), part, parent, line)
 def group(n):
     e = bpy.data.objects.new(n, None); sc.collection.objects.link(e); return e
-G = {n: group(n) for n in "body tuft beak wingL wingR feet eyes_open eyes_wow eyes_scan eyes_shut bug glass grip broom sweepgrip dust".split()}
+G = {n: group(n) for n in "body tuft beak wingL wingR feet eyes_open eyes_wow eyes_scan eyes_shut eyes_ads eyes_brave bug glass grip broom sweepgrip dust cards bounced round heater strong shieldarm strongarm helmet".split()}
 
 def tear(c): k = 1 - .42 * ((c.z + 1) / 2)**2.4; return Vector((c.x * k, c.y * k, c.z))
 def beak_top(c): t = max(0, -c.y); k = 1 - .80 * t**1.7; return Vector((c.x * k, c.y, c.z * (1 - .55 * t * t) - 1.45 * t**2.2))
@@ -252,14 +290,15 @@ for s in (-1, 1):
     for i, a in enumerate((-30, 30, 0)):
         blob(f"Toe{s}{i}", f"foot{s}", (.085, .17, .075), (s * .36 + math.sin(R(a)) * .13, -.50 - math.cos(R(a)) * .07, -.94), "toe", rot=(0, 0, R(a)), parent=G["feet"], line=.012)
 
-def eye(tag, s, x, z, r, lid=None, shut=False):
+def eye(tag, s, x, z, r, lid=None, shut=False, frown=0):
     y = front(x, z); rot = (R(-7), 0, R(s * 10)); side = "L" if s < 0 else "R"; g = G["eyes_" + tag]
     if shut: return blob(f"Shut{s}", f"eye{s}", (r, .13, r), (x, y + .02, z), "lid_shut", rot=rot, parent=g, line=.012)
     blob(f"Eye_{tag}{s}", f"eye{s}", (r, .10, r * 1.05), (x, y + .01, z), f"eye_{tag}_{side}", rot=rot, parent=g, line=.013)
-    if lid is not None: blob(f"Lid_{tag}{s}", f"lid{s}", (r * 1.08, .17, r * 1.13), (x, y + .01, z), "lid", rot=rot, cut=lid, cuts=40, parent=g, line=.012)
+    if lid is not None: blob(f"Lid_{tag}{s}", f"lid{s}", (r * 1.08, .17, r * 1.13), (x, y + .01, z), "lid", rot=(rot[0], R(s * frown), rot[2]), cut=lid, cuts=40, parent=g, line=.012)
 for s in (-1, 1):
     eye("open", s, s * .42, .42, .285); eye("wow", s, s * .43, .44, .30); eye("shut", s, s * .42, .40, .28, shut=True)
 eye("scan", -1, -.42, .40, .26, lid=.26); eye("scan", 1, .46, .45, .30)
+for s in (-1, 1): eye("ads", s, s * .42, .42, .285); eye("brave", s, s * .40, .36, .265, lid=.34, frown=-15)
 
 # the catch: hangs head-down from the beak tip
 G["bug"].location, G["bug"].rotation_euler, G["bug"].scale = (0, -1.13, -.405), Euler((0, R(82), 0)), (.92,) * 3
@@ -289,15 +328,37 @@ for i, (px, pz, k) in enumerate(((.10, -.93, 1), (-.16, -.95, .72))):       # li
     for j, (x, y, z, r) in enumerate(((-.085, 0, 0, .062), (0, -.02, .035, .085), (.085, 0, .005, .066), (.01, -.05, -.02, .07))):
         blob(f"Dust{i}{j}", "dust", (r * k, r * k * .8, r * k), (px + x * k, -1.42 + y, pz + z * k), "dust", parent=G["dust"], line=.010, cuts=14)
 
+# the ad blocker: pop-up windows, and better armour the stricter it gets
+def card(name, tex, at, turn, size=1, g="cards"): blob(name, name.lower(), (.33 * size, .035, .26 * size), at, tex, pf=9, pd=5, rot=[R(a) for a in turn], parent=G[g], line=.013)
+card("CardEye", "card_a", (.47, -.98, .44), (-6, -9, 8)); card("CardBelly", "card_b", (-.44, -.96, -.50), (4, 11, -6), .92); card("CardHead", "card_c", (-.74, -.80, .98), (0, -16, -10), .80); card("CardBounced", "card_a", (.90, -1.20, 1.00), (10, 24, -14), .70, "bounced")
+def bend(c): return Vector((c.x, c.y + 1.1 * c.x**2, c.z))
+def heater(c): c = Vector((c.x * (1 - .80 * max(0, -c.z)**2.6), c.y, c.z)); return bend(c)
+def shield(name, g, tex, scale, at, lean, **k): blob(name, "shield", scale, at, tex, rot=(R(-3), R(lean), R(7)), parent=G[g], line=.015, cuts=40, **k)
+shield("ShieldRound", "round", "shield_round", (.33, .10, .33), (.62, -1.06, -.44), 0); blob("Boss", "shield", (.095, .075, .095), (.608, -1.155, -.445), "steel", parent=G["round"], line=.012)
+shield("ShieldHeater", "heater", "shield", (.41, .075, .49), (.66, -1.10, -.42), 5, pf=5, pd=2.6, warp=heater)
+shield("ShieldStrong", "strong", "shield_strong", (.46, .080, .54), (.68, -1.14, -.43), 5, pf=5, pd=2.6, warp=heater)
+for g, x in (("shieldarm", .95), ("strongarm", 1.03)): blob("Arm_" + g, "arm", (.17, .40, .20), (x, -.50, -.38), "feather", rot=(0, 0, R(-6)), parent=G[g])
+CUT, K = .70, 1.045                                  # a helmet the shape of its head
+def dome(c): return Vector((c.x, c.y, c.z + .10 * max(0, 1 - c.x**2) * max(0, c.z)))
+blob("Helmet", "helm", (K, .72 * K, K), (0, 0, 0), "steel", pf=BODY["pf"], pd=BODY["pd"], warp=dome, cut=CUT, cuts=56, parent=G["helmet"], line=.018)
+wide = (1 - CUT**BODY["pf"])**(1 / BODY["pf"]) * .999; ring = [(wide * math.sin(a), front(wide * math.sin(a), CUT) * (1 if math.cos(a) > 0 else -1)) for a in np.linspace(-math.pi, math.pi, 49)]
+tube("HelmetBand", "helm", [(x * 1.015, y * 1.02, CUT * K) for x, y in ring + ring[1:3]], "gold", .052, G["helmet"], .012)
+blob("HelmetNose", "helm", (.075, .055, .25), (0, front(0, .55) * K - .02, .56), "gold", pf=3, rot=(R(-8), 0, 0), parent=G["helmet"], line=.012)
+for s in (-1, 1): blob(f"HelmetCheek{s}", "helm", (.12, .06, .30), (s * .84, front(.84, .42) - .03, .44), "steel", pf=3.4, rot=(R(-6), 0, R(s * 42)), parent=G["helmet"], line=.012)
+for i, (x, a, s) in enumerate([(-.11, -38, .13), (.11, 32, .14), (0, -3, .18)]):
+    blob(f"Plume{i}", "helm", (.09, .085, s), (x, -.05 - .05 * (i == 2), 1.13 + s * .45), "plume", rot=(R(10), R(a), 0), warp=tear, parent=G["helmet"])
+
 core = ["body", "beak"]; stand = core + ["tuft", "feet", "wingL"]
 POSES = {"watch": stand + ["wingR", "eyes_open"], "scan": stand + ["eyes_scan", "glass", "grip"], "caught": stand + ["wingR", "eyes_wow", "bug"], "asleep": stand + ["wingR", "eyes_shut"], "sweep": stand + ["eyes_open", "broom", "sweepgrip", "dust"],
+         "mode_none": stand + ["wingR", "eyes_ads", "cards"], "mode_basic": stand + ["eyes_open", "round", "shieldarm"], "mode_optimal": stand + ["eyes_open", "heater", "shieldarm", "bounced"], "mode_complete": core + ["feet", "wingL", "eyes_brave", "strong", "strongarm", "helmet"],
          "icon_watch": core + ["wingL", "wingR", "eyes_open"], "icon_scan": core + ["wingL", "eyes_scan", "glass", "grip"], "icon_caught": core + ["wingL", "wingR", "eyes_wow", "bug"]}
 
 # ---------------------------------------------------------------- clipping audit: every touching pair must be on this list
-GROWS_FROM_BODY = {"tuft", "beak", "wingL", "wingR", "foot-1", "foot1", "eye-1", "eye1", "lid-1", "lid1", "arm"}
+GROWS_FROM_BODY = {"tuft", "beak", "wingL", "wingR", "foot-1", "foot1", "eye-1", "eye1", "lid-1", "lid1", "arm", "helm"}
 MEANT = {("lid-1", "eye-1"): "lid wraps eye", ("lid1", "eye1"): "lid wraps eye", ("ring", "handle"): "handle joins ring", ("finger", "handle"): "gripping",
          ("finger", "arm"): "same wing", ("bugshell", "bughead"): "same bug", ("beak", "bugshell"): "held in beak",
-         ("stick", "finger"): "gripping", ("stick", "bristles"): "same broom", ("stick", "band"): "same broom", ("band", "bristles"): "same broom", ("dust", "bristles"): "dust off the broom"}
+         ("stick", "finger"): "gripping", ("stick", "bristles"): "same broom", ("stick", "band"): "same broom", ("band", "bristles"): "same broom", ("dust", "bristles"): "dust off the broom",
+         ("shield", "arm"): "strapped on"}
 def why(a, b):
     if a == b: return "one piece"
     if "body" in (a, b) and (a if b == "body" else b) in GROWS_FROM_BODY: return "grows from body"
@@ -335,7 +396,8 @@ def shoot(pose, cam, px, name):
         if o.type == "MESH": o.hide_render = o.parent.name not in POSES[pose]
     sc.camera = cam; sc.render.resolution_x = sc.render.resolution_y = px; sc.render.filepath = f"{OUT}/{name}.png"; bpy.ops.render.render(write_still=True)
 px = 560 if DRAFT else 1024
-for p in POSES: shoot(p, icon if p.startswith("icon") else full, px, p)
-for p in ("scan", "caught"): shoot(p, side, 560, "check_side_" + p)
+WANT = [p for p in POSES if p in sys.argv] or list(POSES)
+for p in WANT: shoot(p, icon if p.startswith("icon") else full, px, p)
+for p in {"scan", "caught"} & set(WANT): shoot(p, side, 560, "check_side_" + p)
 bpy.ops.wm.save_as_mainfile(filepath=HERE + "/crow.blend", relative_remap=True)
 print("DONE", "clips:", len(bad)); sys.exit(1 if bad else 0)

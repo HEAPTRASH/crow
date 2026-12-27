@@ -14,6 +14,11 @@ extension Font {
 struct Mood {
     let field: Color, hill: Color, shade: Color, pose: String, alt: String
     static let tidying = Mood(field: Color(0x9FE3BE), hill: Color(0x7DD0A3), shade: Color(0x5BB084), pose: "sweep", alt: "Crow sweeping the floor with a broom")
+    /// The ad blocker's four settings. The stricter it is, the better the crow's armour.
+    static let unguarded = Mood(field: Color(0xBDB4F0), hill: Color(0xA498E4), shade: Color(0x8578CC), pose: "mode_none", alt: "Crow with pop-up ads stuck to its face")
+    static let basic = Mood(field: .sky, hill: .hill, shade: Color(0x4F9BDC), pose: "mode_basic", alt: "Crow with a small wooden shield")
+    static let guarded = Mood(field: Color(0x9FE3BE), hill: Color(0x7DD0A3), shade: Color(0x5BB084), pose: "mode_optimal", alt: "Crow stopping an ad with its shield")
+    static let complete = Mood(field: Color(0xFFD766), hill: Color(0xF7C444), shade: Color(0xDDA62B), pose: "mode_complete", alt: "Crow in a helmet, behind a big shield")
     static func of(_ face: Crow.Face) -> Mood {
         switch face {
         case .watching: Mood(field: .sky, hill: .hill, shade: Color(0x4F9BDC), pose: "watch", alt: "Crow, wide awake and watching")

@@ -52,6 +52,9 @@ nav a:hover { background: rgb(255 255 255 / .6); }
 .stage { display: grid; grid-template-columns: 46% 54%; max-width: 1600px; min-height: clamp(620px, 100svh, 900px); margin: 0 auto; }
 .say { align-self: center; padding: 6rem 0 7rem clamp(1.5rem, 6vw, 6rem); display: grid; gap: 1.5rem; justify-items: start; }
 .say p { max-width: 29rem; }
+.modes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; max-width: 34rem; font-size: 1rem; line-height: 1.3; }
+.modes img { display: block; width: 100%; height: auto; border: 3px solid var(--ink); border-radius: .9rem; margin-bottom: .5rem; }
+.modes b { display: block; font-weight: 900; }
 .first .say { padding: 9rem 0 5rem clamp(1.5rem, 6vw, 6rem); }   /* below the clouds */
 .crow { position: relative; align-self: end; justify-self: center; width: min(78%, 74svh, 600px); min-width: 300px; margin-bottom: 2.25rem; }
 .crow::before { content: ""; position: absolute; z-index: -1; left: 14%; right: 14%; bottom: 1.5%; height: 8%; border-radius: 50%; background: var(--shade); }
@@ -86,6 +89,7 @@ footer { padding: 0 clamp(1.5rem, 6vw, 6rem) 1.75rem; max-width: 1600px; margin:
   .stage { grid-template-columns: 1fr; min-height: 0; }
   .say, .first .say { padding: 6rem 1.5rem 1.5rem; }
   .crow { width: min(80vw, 400px); min-width: 0; margin-bottom: 1.25rem; }
+  .modes { grid-template-columns: repeat(2, 1fr); }
   .shots { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 86%; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -1.5rem; padding: 0 1.5rem .5rem; scroll-padding: 1.5rem; }
   .shots figure { scroll-snap-align: start; }
   .more, .split { grid-template-columns: 1fr; }
@@ -173,6 +177,24 @@ footer { padding: 0 clamp(1.5rem, 6vw, 6rem) 1.75rem; max-width: 1600px; margin:
       <div><h3>A bug list you can trust</h3><p>Crow looks for new rules every few hours. It only accepts lists signed with its own key, and refuses one that blames macOS itself. If it misses a bug or gets one wrong, you can report it for everyone.</p></div>
       <div><h3>Free, with nothing to unlock</h3><p>No account, no ads and no paid version. The code is open under the GPL-3.0, so anyone can check what Crow does.</p></div>
     </div>
+  </div>
+</section>
+
+<section class="scene" id="ads" style="--field:#8CCBFF;--shade:#4F9BDC">
+  <picture><source media="(max-width: 860px)" srcset="img/scene-guard-tall.webp"><img src="img/scene-guard.webp" alt="" loading="lazy"></picture>
+  <div class="stage">
+    <div class="say">
+      <h2>It fends off ads</h2>
+      <p>Crow comes with an ad blocker for Safari. Click its button next to the address bar to choose how strict it is on each website.</p>
+      <ul class="modes">
+        <li><img src="img/mode-none.webp" width="340" height="260" loading="lazy" alt=""><b>No filtering</b> For pages that break</li>
+        <li><img src="img/mode-basic.webp" width="340" height="260" loading="lazy" alt=""><b>Basic</b> Blocks ads and trackers</li>
+        <li><img src="img/mode-optimal.webp" width="340" height="260" loading="lazy" alt=""><b>Optimal</b> Also hides empty gaps</li>
+        <li><img src="img/mode-complete.webp" width="340" height="260" loading="lazy" alt=""><b>Complete</b> Strictest, may be slower</li>
+      </ul>
+      <p class="small">It’s built on <a href="https://github.com/uBlockOrigin/uBOL-home">uBlock Origin Lite</a> by Raymond Hill. For now Safari turns Crow’s copy off each time it quits, so Crow also points you to the original.</p>
+    </div>
+    <div class="crow"><video muted loop playsinline preload="none" width="800" height="800" poster="img/guard.webp" role="img" aria-label="Crow stopping an ad with its shield"><source src="img/guard.mov" type="video/quicktime"><source src="img/guard.webm" type="video/webm"></video></div>
   </div>
 </section>
 

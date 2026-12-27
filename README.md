@@ -49,7 +49,7 @@ This is an early version. Keep your backups.
 
 Safari only keeps an extension on if it's signed with a certificate from Apple, and the download isn't. It forgets unsigned ones each time it quits. So if you downloaded Crow, get [uBlock Origin Lite](https://apps.apple.com/app/ublock-origin-lite/id6745342698) from the App Store instead: it's the same blocker, it's free, and it stays on. If you build Crow yourself with a free Apple account, Crow's own should stay on too.
 
-`Scripts/update-adblock.sh` brings in the newest release and changes only its name, icons, credits and where problems are reported. `Vendor/uBOLite.txt` says which release it is and where its source is.
+The blocking is all uBlock's. What you see is Crow's: `Scripts/update-adblock.sh` brings in the newest release, puts Crow's look from `Vendor/uBOLite-crow` on it, and changes its name, credits and where problems are reported. It touches no filters and no blocking code. `Vendor/uBOLite.txt` says which release it is and where its source is.
 
 ## Report a file
 

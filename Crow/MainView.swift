@@ -9,10 +9,11 @@ struct MainView: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @State var tab = Tab.home
     @State var cleanPage = CleanView.Page.tidy
+    @State var adStatus = AdsView.Status.looking
 
     var body: some View {
         @Bindable var crow = crow
-        let tidying = tab == .clean && cleanPage == .tidy, mood = tab == .clean ? .tidying : Mood.of(tab == .home ? lookout.face : .watching)
+        let tidying = tab == .clean && cleanPage == .tidy, mood = switch tab { case .home: Mood.of(lookout.face); case .clean: Mood.tidying; case .ads where adStatus == .on: Mood.guarded; case .ads where adStatus != .looking: Mood.unguarded; default: Mood.of(.watching) }
         let showsCrow = tab == .home || tab == .ads || tidying || (tab == .apps && brewery.isMissing)
         ZStack(alignment: .top) {
             Scenery(mood: mood, calm: !showsCrow).ignoresSafeArea()
@@ -23,7 +24,7 @@ struct MainView: View {
                 case .home: HomeView()
                 case .clean: CleanView(page: $cleanPage)
                 case .apps: HomebrewView()
-                case .ads: AdsView()
+                case .ads: AdsView(status: $adStatus)
                 case .startup: StartupView()
                 case .privacy: PrivacyView()
                 case .quarantine: QuarantineView()

@@ -20,6 +20,16 @@ struct Scenery: View {
             case "scan": trail(art, size, k)
             case "asleep": night(art, size, k)
             case "sweep": for (x, y, s) in Self.sparks { spark(art, CGPoint(x: x * size.width, y: y * size.height), s * k, .white.opacity(0.85)) }
+            case "mode_none": ads(art, size, k)
+            case "mode_basic":
+                for (x, y, s) in [(0.24, 0.17, 0.7), (0.62, 0.15, 0.6), (0.97, 0.44, 0.75)] { cloud(art, CGPoint(x: x * size.width, y: y * size.height), s * k) }
+                ads(art, size, k, only: 2)
+            case "mode_optimal":
+                for (x, y, s) in Self.sparks { spark(art, CGPoint(x: x * size.width, y: y * size.height), s * k, .white.opacity(0.85)) }
+                ads(art, size, k, only: 2, broken: true)
+            case "mode_complete":
+                rays(art, from: light, size)
+                for (x, y, s) in Self.sparks { spark(art, CGPoint(x: x * size.width, y: y * size.height), s * 1.15 * k, .white.opacity(0.9)) }
             default: break
             } }
             ground(art, size, k)
@@ -66,6 +76,32 @@ struct Scenery: View {
         let c = CGPoint(x: size.width * 0.255, y: size.height * 0.19), moon = circle(c, 36 * k).subtracting(circle(CGPoint(x: c.x + 17 * k, y: c.y - 9 * k), 31 * k))
         art.fill(moon, with: .color(Color(0xFFF1C2)))
         var rim = art; rim.clip(to: moon); rim.fill(moon.subtracting(moon.offsetBy(dx: 5 * k, dy: -4 * k)), with: .color(Color(0xF1CF8A)))
+    }
+    /// Pop-up windows that drift about, or lie in two if they met the shield. A small scene has its title at the top left, so they keep away from there.
+    private func ads(_ art: GraphicsContext, _ size: CGSize, _ k: Double, only: Int = .max, broken: Bool = false) {
+        let small = size.width < 500, s = small ? k * 1.45 : k
+        let places: [(Double, Double, Double, Double)] = small ? [(0.86, 0.17, 12, 1), (0.08, 0.50, -13, 0.9), (0.93, 0.56, -9, 0.8), (0.17, 0.74, 9, 0.65)]
+            : [(0.555, 0.155, 9, 0.8), (0.968, 0.53, -10, 0.85), (0.94, 0.20, 13, 1.05), (0.016, 0.47, -12, 0.7)]
+        for (x, y, turn, scale) in places.prefix(only) {
+            var at = art; at.translateBy(x: x * size.width, y: y * size.height); at.rotate(by: .degrees(turn)); at.scaleBy(x: s * scale, y: s * scale)
+            guard broken else { window(at); continue }
+            for side in [-1.0, 1] {
+                var half = Path(); half.move(to: CGPoint(x: side * 60, y: -40))
+                for (i, dx) in [4.0, -7, 6, -5, 3].enumerated() { half.addLine(to: CGPoint(x: dx, y: -40 + Double(i) * 20)) }
+                half.addLine(to: CGPoint(x: side * 60, y: 40)); half.closeSubpath()
+                var piece = at; piece.translateBy(x: side * 5, y: side * 3); piece.rotate(by: .degrees(side * 9)); piece.clip(to: half); window(piece)
+            }
+        }
+    }
+    private func window(_ art: GraphicsContext) {
+        let frame = CGRect(x: -40, y: -31, width: 80, height: 62), shape = Path(roundedRect: frame, cornerRadius: 9)
+        art.fill(shape, with: .color(.white.opacity(0.88)))
+        var bar = art; bar.clip(to: shape); bar.fill(Path(CGRect(x: -40, y: -31, width: 80, height: 16)), with: .color(mood.shade))
+        for x in [-31.0, -22] { art.fill(circle(CGPoint(x: x, y: -23), 2.8), with: .color(.white.opacity(0.9))) }
+        var cross = Path(); cross.move(to: CGPoint(x: 27, y: -26)); cross.addLine(to: CGPoint(x: 33, y: -20)); cross.move(to: CGPoint(x: 33, y: -26)); cross.addLine(to: CGPoint(x: 27, y: -20))
+        art.stroke(cross, with: .color(.white), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+        art.fill(Path(roundedRect: CGRect(x: -31, y: -7, width: 28, height: 29), cornerRadius: 5), with: .color(mood.field))
+        for (y, w) in [(-3.0, 28.0), (7, 28), (17, 17)] { art.fill(Path(roundedRect: CGRect(x: 4, y: y - 2.5, width: w, height: 5), cornerRadius: 2.5), with: .color(mood.hill)) }
     }
     /// Somebody small has just been here.
     private func trail(_ art: GraphicsContext, _ size: CGSize, _ k: Double) {

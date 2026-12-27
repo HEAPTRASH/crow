@@ -26,7 +26,15 @@ sed -i '' "s|https://github.com/uBlockOrigin/uAssets/issues/new?template=specifi
 sed -i '' 's|https://github.com/uBlockOrigin/uAssets/issues?q=is%3Aissue|https://github.com/HEAPTRASH/crow/issues?q=is%3Aissue|g; s|uBlockOrigin/uAssets</code|HEAPTRASH/crow</code|g' _locales/*/messages.json
 if grep -rlE 'uBlock Origin Lite|uB[Oo] Lite|uAssets' _locales *.html manifest.json | grep -v '^dashboard.html$'; then fail "Upstream's name is still in these files."; fi
 jq empty _locales/*/messages.json manifest.json
-cp "$root"/Vendor/uBOLite-icons/* img/
+# Crow's look: pictures, one stylesheet that every page loads last, and no dark version, because the scenes are painted in daylight
+cp "$root"/Vendor/uBOLite-crow/img/* img/ && cp "$root"/Vendor/uBOLite-crow/css/crow.css css/
+sed -i '' 's|</head>|<link rel="stylesheet" href="/css/crow.css">\
+&|' *.html
+sed -i '' 's|const theme = mql instanceof Object && mql.matches === true$|const theme = false|' js/theme.js
+grep -L '/css/crow.css' *.html | grep . && fail "Crow's look is missing from these pages."
+grep -q 'const theme = false$' js/theme.js || fail "The theme code has changed."
+for name in 'id="hostname"' 'class="filteringModeSlider' 'id="filteringModeText"' 'class="toolRibbon'; do grep -q "$name" popup.html || fail "The button menu has changed: $name is gone, so look at it before using this release."; done
+grep -q 'class="filteringModeCard"' dashboard.html || fail "The settings page has changed, so look at it before using this release."
 cd "$root"
 rm -rf Vendor/uBOLite && ditto "$work/ubol" Vendor/uBOLite
 print "tag $tag\nsha256 $sum\nzip $url\nsource https://github.com/gorhill/uBlock/tree/$source" > Vendor/uBOLite.txt

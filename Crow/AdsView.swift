@@ -7,7 +7,7 @@ struct AdsView: View {
     enum Status { case looking, on, off, unseen, oldSafari }
     static let id = "org.crowapp.Crow.Blocker"
     @Environment(Crow.self) private var crow
-    @State var status = Status.looking
+    @Binding var status: Status
     /// True for the public download. Safari only keeps extensions on when their maker pays Apple.
     @State var isTemporary = !AdsView.isVouchedFor
     @State private var wantsIt = false
@@ -23,10 +23,10 @@ struct AdsView: View {
         case .looking: title("Block ads"); ProgressView().controlSize(.small)
         case .oldSafari: title("Block ads"); words("This needs Safari 18.6 or newer. Update macOS first, then come back.")
         case .on:
-            title("Ads blocked"); words("Crow Ad Blocker is on in Safari. If a page breaks, click its button next to the address bar to turn it off there.")
+            title("Ads blocked"); words("Crow Ad Blocker is on in Safari. Click its button next to the address bar to choose how strict it is on each website.")
             Button("Open Safari settings") { open() }.buttonStyle(Pill())
-            if rival { words("You also have uBlock Origin Lite. Turn one of them off, because two blockers can break pages.") }
-            small
+            if rival { words("You also have uBlock Origin Lite. Turn one off, because two blockers can break pages.") }
+            modes; small
         case .unseen: title("Block ads"); words("Safari doesn’t know Crow’s blocker yet. Move Crow to your Applications folder, open it again and come back.")
         case .off:
             if isTemporary, !wantsIt {
@@ -36,8 +36,8 @@ struct AdsView: View {
             } else {
                 title("Block ads"); words(steps)
                 Button("Open Safari settings") { open() }.buttonStyle(Pill(primary: true))
-                if rival { words("You already have uBlock Origin Lite, which does the same. Use one of them, because two blockers can break pages.") }
-                small
+                if rival { words("You already have uBlock Origin Lite. Use only one, because two blockers can break pages.") }
+                modes; small
             }
         }
     }
@@ -45,8 +45,27 @@ struct AdsView: View {
         if isTemporary { return "In Safari’s settings, open Advanced and turn on features for web developers. Under Developer, allow unsigned extensions. Then tick Crow Ad Blocker under Extensions. You’ll have to do this again each time Safari quits." }
         return "Hides ads and stops trackers in Safari. Tick Crow Ad Blocker in Safari’s settings, then allow it on every website."
     }
+    private var modes: some View {
+        HStack(alignment: .top, spacing: 10) {
+            mode(.unguarded, "No filtering", "For pages that break"); mode(.basic, "Basic", "Blocks ads and trackers")
+            mode(.guarded, "Optimal", "Also hides empty gaps"); mode(.complete, "Complete", "Strictest, may be slower")
+        }
+    }
+    private func mode(_ mood: Mood, _ name: String, _ does: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ZStack(alignment: .bottom) {
+                Scenery(mood: mood, focus: 0.5).frame(width: 306, height: 234).scaleEffect(1 / 3).frame(width: 102, height: 78)
+                Ellipse().fill(mood.shade).frame(width: 46, height: 6).offset(y: -4)
+                Image(mood.pose).resizable().scaledToFit().frame(height: 73).offset(y: -1)
+            }
+            .clipShape(.rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.ink, lineWidth: 2.5) }.accessibilityHidden(true)
+            Text(name).font(.crow(14, .black)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 5)
+            Text(does).font(.crow(13)).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(width: 102, alignment: .leading).accessibilityElement(children: .combine)
+    }
     private var small: some View {
-        Text("Based on uBlock Origin Lite by Raymond Hill. New block lists come with new versions of Crow.").font(.crow(14)).foregroundStyle(Color.quiet).frame(maxWidth: 400, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+        Text("Based on uBlock Origin Lite by Raymond Hill. New block lists come with new versions of Crow.").font(.crow(13)).frame(maxWidth: 440, alignment: .leading).fixedSize(horizontal: false, vertical: true)
     }
 
     private func look() async {

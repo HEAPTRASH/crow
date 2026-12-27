@@ -9,8 +9,9 @@ args = sys.argv[sys.argv.index("--") + 1:]; mood, out = args[0], args[1]; step =
 sc, FPS, PX = bpy.context.scene, 24, 1024
 os.makedirs(out, exist_ok=True)
 STAND = ["body", "beak", "tuft", "feet", "wingL"]
-SHOWN = {"watch": ["wingR", "eyes_open"], "scan": ["eyes_scan", "glass", "grip"], "caught": ["wingR", "eyes_wow", "bug"], "asleep": ["wingR", "eyes_shut"], "sweep": ["eyes_open", "broom", "sweepgrip", "dust"]}[mood]
-LENGTH = {"watch": 120, "scan": 120, "caught": 72, "asleep": 96, "sweep": 96}[mood]
+SHOWN = {"watch": ["wingR", "eyes_open"], "scan": ["eyes_scan", "glass", "grip"], "caught": ["wingR", "eyes_wow", "bug"], "asleep": ["wingR", "eyes_shut"], "sweep": ["eyes_open", "broom", "sweepgrip", "dust"],
+         "mode_none": ["wingR", "eyes_ads", "cards"], "mode_optimal": ["eyes_open", "heater", "shieldarm", "bounced"]}[mood]
+LENGTH = {"watch": 120, "scan": 120, "caught": 72, "asleep": 96, "sweep": 96, "mode_none": 96, "mode_optimal": 96}[mood]
 R, TAU = math.radians, math.tau
 G = {o.name: o for o in sc.objects if o.type == "EMPTY"}
 REST = {o: o.matrix_basis.copy() for o in sc.objects}
@@ -69,7 +70,8 @@ def look(tag, x, z):
             m, c = tree.nodes.new("ShaderNodeMapping"), tree.nodes.new("ShaderNodeTexCoord"); tree.links.new(c.outputs["UV"], m.inputs["Vector"]); tree.links.new(m.outputs["Vector"], n.inputs["Vector"])
         m.inputs["Location"].default_value = (-x, -z, 0)
 
-if mood in ("watch", "sweep"): lids_for("open")
+if mood in ("watch", "sweep", "mode_optimal"): lids_for("open")
+if mood == "mode_none": lids_for("ads")
 
 def pose(t):
     if mood == "watch":      # breathes, blinks, glances both ways, ruffles its wings
@@ -96,6 +98,22 @@ def pose(t):
         for i, middle in enumerate(((.10, -1.42, -.93), (-.16, -1.42, -.95))):
             u = (t * 2 - .18 - i * .10) % 1; size = max(.001, math.sin(math.pi * u / .7) ** .6) if 0 < u < .7 else .001
             for j in range(4): around(ob(f"Dust{i}{j}"), middle, move=(-.26 * u, 0, .15 * u), scale=(size,) * 3)
+    elif mood == "mode_none":    # peeks around the ads stuck to it, which flap and won't come off
+        shake = hold(t, .52, .66, .03) * wave(t, 12)
+        breathe(.012 * wave(t, 2), lean=1.0 * wave(t) + 2.4 * shake); tufts(3 * wave(t, 2, .1) + 7 * shake); wings(3 * shake)
+        down = hold(t, .20, .40, .04); look("ads", .012 - .035 * down, -.050 * down); blink(max(bump(t, .19, .07), bump(t, .59, .14), bump(t, .88, .07)))
+        for i, (n, k) in enumerate((("CardEye", 1), ("CardBelly", -1), ("CardHead", 1))):
+            o = ob(n); around(o, REST[o].translation, (0, R(k * (2.6 * wave(t, 2, i * .21) + 5 * shake)), 0), (0, 0, .018 * wave(t, 2, .1 + i * .3)))
+    elif mood == "mode_optimal": # an ad flies in, meets the shield and tumbles off
+        hit = bump(t, .575, .13); fly = max(0, min(1, (t - .30) / .25)); off = ((t - .55) % 1) / .60
+        breathe(.011 * wave(t, 2) - .020 * hit, lean=-1.8 * hit); tufts(3 * wave(t, 2, .1) - 7 * hit)
+        for g in ("heater", "shieldarm"): turn_group(g, (.95, -.6, -.40), (R(-3 * hit), R(2.5 * hit + 1.2 * wave(t, 2, .15)), 0))
+        look("open", .030 * hold(t, .28, .98, .05), .030 * hold(t, .30, .42, .05) - .030 * hold(t, .47, .62, .04) + .030 * hold(t, .74, .98, .05)); blink(max(bump(t, .57, .08), bump(t, .14, .07)))
+        card = ob("CardBounced"); home = REST[card].translation
+        if .30 <= t < .55: at, size, spin = Vector((.80, -1.66 + .32 * fly, .98 - 1.02 * fly ** 1.6)), min(1, fly * 3), 30 * (1 - fly)
+        elif off < 1: at, size, spin = Vector((.80 + .133 * off, -1.34 + .187 * off, -.04 + 2.1 * off - .951 * off ** 2)), min(1, (1 - off) / .2), 210 * (off - .75)
+        else: at, size, spin = home, 0, 0
+        around(card, home, (0, R(spin), 0), at - home, (max(.001, size),) * 3)
     else:                    # slow, deep breaths
         breathe(.026 * wave(t), lean=.8 * wave(t, 1, .25)); tufts(4 * wave(t, 1, .2)); wings(2.2 * wave(t, 1, .1))
     bpy.context.view_layer.update()
@@ -111,7 +129,7 @@ def visible():
 
 # ---------------------------------------------------------------- the same clipping rules as crow.py, on moving parts
 GROWS = {"tuft", "beak", "wingL", "wingR", "foot-1", "foot1", "eye-1", "eye1", "lid-1", "lid1", "arm"}
-MEANT = [{"lid-1", "eye-1"}, {"lid1", "eye1"}, {"ring", "handle"}, {"finger", "handle"}, {"finger", "arm"}, {"bugshell", "bughead"}, {"beak", "bugshell"}, {"stick", "finger"}, {"stick", "bristles"}, {"stick", "band"}, {"band", "bristles"}, {"dust", "bristles"}]
+MEANT = [{"lid-1", "eye-1"}, {"lid1", "eye1"}, {"ring", "handle"}, {"finger", "handle"}, {"finger", "arm"}, {"bugshell", "bughead"}, {"beak", "bugshell"}, {"stick", "finger"}, {"stick", "bristles"}, {"stick", "band"}, {"band", "bristles"}, {"dust", "bristles"}, {"shield", "arm"}]
 def fine(a, b): return a == b or ("body" in (a, b) and {a, b} - {"body"} <= GROWS) or {a, b} in MEANT or ("bugshell" in (a, b) and "leg" in a + b)
 def clips(objects):
     trees = [(o, BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [p.vertices for p in o.data.polygons])) for o in objects]

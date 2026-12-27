@@ -25,7 +25,7 @@ import { dom } from './dom.js';
 
 {
     const mql = self.matchMedia('(prefers-color-scheme: dark)');
-    const theme = mql instanceof Object && mql.matches === true
+    const theme = false
         ? 'dark'
         : 'light';
     dom.cl.toggle(dom.html, 'dark', theme === 'dark');
