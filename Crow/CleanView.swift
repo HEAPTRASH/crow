@@ -1,7 +1,7 @@
 import CrowCore
 import SwiftUI
 
-private func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
+func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
 /// Names and IDs of open apps, whose files Crow leaves alone.
 private var openApps: Set<String> { Set(NSWorkspace.shared.runningApplications.flatMap { [$0.bundleIdentifier, $0.localizedName].compactMap { $0 } }) }
 
@@ -94,12 +94,12 @@ struct CleanView: View {
 }
 
 /// Adding up an app can take a moment, so it happens in the background.
-private struct SizeText: View {
-    let url: URL
+struct SizeText: View {
+    let files: [URL]
     @State private var bytes: Int64?
     var body: some View {
-        Text(bytes.map(size) ?? "").font(.crow(15)).foregroundStyle(Color.quiet).monospacedDigit().frame(width: 80, alignment: .trailing)
-            .task(id: url) { bytes = await Task.detached(priority: .utility) { [url] in Cleaner.size(url) }.value }
+        Text(bytes.map(size) ?? "").font(.crow(15)).monospacedDigit()
+            .task(id: files) { bytes = await Task.detached(priority: .utility) { [files] in files.reduce(0) { $0 + Cleaner.size($1) } }.value }
     }
 }
 
@@ -119,7 +119,7 @@ private struct AppsView: View {
                 ForEach(apps) { app in
                     let isOpen = open.contains(app.id)
                     Row(icon: app.url, name: app.name, detail: app.url.deletingLastPathComponent().path, note: isOpen ? "It’s open. Quit it first" : "", noteColor: .quiet) {
-                        SizeText(url: app.url)
+                        SizeText(files: [app.url]).foregroundStyle(Color.quiet).frame(width: 80, alignment: .trailing)
                         Button("Uninstall") { pick(app) }.buttonStyle(TextButton(color: .danger)).disabled(isOpen).opacity(isOpen ? 0.35 : 1).accessibilityLabel("Uninstall \(app.name)")
                     }
                 }
@@ -141,7 +141,7 @@ private struct AppsView: View {
         let cleaner = tidy.cleaner
         Task {
             let stuck = await Task.detached { cleaner.uninstall(app, with: files) }.value
-            if stuck.contains(app.url) { crow.problem = "macOS wouldn’t let Crow move \(app.name). Drag it to the Trash in Finder, which can ask for your password." } else if !stuck.isEmpty { crow.problem = "\(app.name) is in the Trash, but these stayed: \(stuck.map(\.lastPathComponent).joined(separator: ", "))." }
+            if stuck.contains(app.url) { crow.complain("macOS wouldn’t let Crow move \(app.name). Drag it to the Trash in Finder, which can ask for your password.") } else if !stuck.isEmpty { crow.complain("\(app.name) is in the Trash, but these stayed: \(stuck.map(\.lastPathComponent).joined(separator: ", ")).") }
             await load()
         }
     }
@@ -163,7 +163,7 @@ private struct BigFilesView: View {
                     Row(icon: file.url, name: name, detail: (file.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath, note: "", noteColor: .quiet) {
                         Text(size(file.size)).font(.crow(15)).foregroundStyle(Color.quiet).monospacedDigit().frame(width: 80, alignment: .trailing)
                         Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }.buttonStyle(TextButton()).accessibilityLabel("Show \(name) in Finder")
-                        Button("Trash") { do { try tidy.cleaner.discard(file); self.found?.removeAll { $0 == file } } catch { crow.problem = error.localizedDescription } }.buttonStyle(TextButton(color: .danger)).accessibilityLabel("Move \(name) to the Trash")
+                        Button("Trash") { do { try tidy.cleaner.discard(file); self.found?.removeAll { $0 == file } } catch { crow.complain(error.localizedDescription) } }.buttonStyle(TextButton(color: .danger)).accessibilityLabel("Move \(name) to the Trash")
                     }
                 }
             } else { ProgressView().controlSize(.small).padding(24) }

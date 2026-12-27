@@ -74,7 +74,7 @@ struct AdsView: View {
         do { status = try await SFSafariExtensionManager.stateOfSafariExtension(withIdentifier: Self.id).isEnabled ? .on : .off } catch { status = .unseen }
     }
     private func open() {
-        Task { do { try await SFSafariApplication.showPreferencesForExtension(withIdentifier: Self.id) } catch { crow.problem = "Safari doesn’t know Crow’s blocker yet. Move Crow to your Applications folder and open it again." } }
+        Task { do { try await SFSafariApplication.showPreferencesForExtension(withIdentifier: Self.id) } catch { crow.complain("Safari doesn’t know Crow’s blocker yet. Move Crow to your Applications folder and open it again.") } }
     }
     private func openRival() {
         NSWorkspace.shared.open(NSWorkspace.shared.urlForApplication(withBundleIdentifier: "net.raymondhill.uBlock-Origin-Lite") ?? URL(string: "https://apps.apple.com/app/ublock-origin-lite/id6745342698")!)

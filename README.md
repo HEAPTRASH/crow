@@ -18,10 +18,11 @@
 - **Lists what starts with your Mac** and who signed it, and tells you when something new appears.
 - **Shows who's paying attention**: apps that read every key you type or use the microphone, and whether the camera is on.
 - **Tidies up**: clears caches and logs, uninstalls apps along with what they leave behind, and finds big files. Only things apps rebuild are deleted, plus what's already in the Trash if you tick it. Everything else goes to the Trash.
-- **Gets and updates apps** with [Homebrew](https://brew.sh): search it, install, update one app or everything, and uninstall. Crow scans whatever arrives.
+- **Gets and updates apps** with [Homebrew](https://brew.sh): search it, install, update one app or everything, and uninstall, along with what an app saved on your Mac if you like. Crow scans whatever arrives.
+- **Looks after Homebrew**: takes over apps you already have, keeps one at its version, starts and stops background services, adds other sources, cleans up, runs a checkup, and saves your apps as a list for another Mac.
 - **Blocks ads in Safari** with an extension built on uBlock Origin Lite. Safari only keeps extensions on for makers with a paid Apple developer account, so in the download you have to turn it back on each time you reopen Safari ([more](#the-ad-blocker)).
 
-Your files are only ever checked on your Mac. Crow goes online to look for a newer bug list on GitHub. If you open the Apps page, it also gets the list of apps from Homebrew, and Homebrew downloads what you install. Crow never uploads anything, and turns off Homebrew's usage statistics for everything it starts. If you report a file, Crow only fills in a form in your browser, and nothing is public until you send it.
+Your files are only ever checked on your Mac. Crow goes online to look for a newer bug list on GitHub. If you have Homebrew, opening the menu bar panel or the Apps page makes it look for new versions, at most once an hour. If that fails, the Apps page tries again after ten minutes. The Apps page also gets the list of apps from Homebrew, and Homebrew downloads what you install or add. Crow never uploads anything, and turns off Homebrew's usage statistics for everything it starts. If you report a file, Crow only fills in a form in your browser, and nothing is public until you send it.
 
 ## Install
 

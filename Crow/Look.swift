@@ -40,6 +40,16 @@ struct Pill: ButtonStyle {
     }
 }
 
+/// A text field with a hint people can read. macOS draws its own in a light grey, whatever colour it's given.
+struct Field: View {
+    let name: String, hint: String
+    @Binding var text: String
+    var body: some View {
+        TextField(name, text: $text, prompt: Text(verbatim: "")).textFieldStyle(.plain)
+            .background(alignment: .leading) { if text.isEmpty { Text(hint).foregroundStyle(Color.quiet).lineLimit(1).accessibilityHidden(true) } }
+    }
+}
+
 struct TextButton: ButtonStyle {
     var color = Color.link
     func makeBody(configuration: Configuration) -> some View {
@@ -62,6 +72,8 @@ extension View {
 }
 
 func bugs(_ n: Int) -> String { n == 1 ? "1 bug" : "\(n.formatted()) bugs" }
+/// Keeps a long list short: a, b and 5 more.
+func few(_ names: [String], _ most: Int = 6) -> String { (names.prefix(most) + (names.count > most ? ["\((names.count - most).formatted()) more"] : [])).formatted(.list(type: .and)) }
 func files(_ n: Int) -> String { n == 1 ? "1 file" : "\(n.formatted()) files" }
 func programName(_ path: String) -> String { URL(filePath: path).outermostApp?.deletingPathExtension().lastPathComponent ?? URL(filePath: path).lastPathComponent }
 

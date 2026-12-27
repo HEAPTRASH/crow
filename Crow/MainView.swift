@@ -10,9 +10,10 @@ struct MainView: View {
     @State var tab = Tab.home
     @State var cleanPage = CleanView.Page.tidy
     @State var adStatus = AdsView.Status.looking
+    /// How many problems the alert tells about. It can't change while it's open, so later ones get their own.
+    @State private var told = 0
 
     var body: some View {
-        @Bindable var crow = crow
         let tidying = tab == .clean && cleanPage == .tidy, mood = switch tab { case .home: Mood.of(lookout.face); case .clean: Mood.tidying; case .ads where adStatus == .on: Mood.guarded; case .ads where adStatus != .looking: Mood.unguarded; default: Mood.of(.watching) }
         let showsCrow = tab == .home || tab == .ads || tidying || (tab == .apps && brewery.isMissing)
         ZStack(alignment: .top) {
@@ -35,7 +36,8 @@ struct MainView: View {
         .animation(still ? nil : .smooth, value: mood.pose)
         .font(.crow(17)).foregroundStyle(Color.ink).environment(\.colorScheme, .light)
         .frame(minWidth: 900, minHeight: 620)
-        .alert("That didn’t work", isPresented: Binding { crow.problem != nil } set: { if !$0 { crow.problem = nil } }) {} message: { Text(crow.problem ?? "") }
+        .alert("That didn’t work", isPresented: Binding { told > 0 } set: { if !$0 { crow.problems.removeFirst(min(told, crow.problems.count)); told = 0 } }) {} message: { Text(crow.problems.prefix(told).joined(separator: "\n\n")) }
+        .onChange(of: told == 0 && !crow.problems.isEmpty, initial: true) { if $1 { told = crow.problems.count } }
     }
 
     private var header: some View {

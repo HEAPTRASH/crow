@@ -64,15 +64,19 @@ import Testing
 
 @MainActor @Suite struct CrowActTests {
     let nest: Nest, crow: Crow, defaults: UserDefaults
+    /// Nothing the real rules mind. Otherwise a Crow that's running on this Mac pauses the test's program too.
+    static let rules = Data(#"""
+    rule Test { meta: name = "Test" what = "It only pretends" strings: $a = "\ncommand: cat -u\n" $b = "\ninput: pipe\n" $c = "\nwith: cat /" condition: all of them }
+    """#.utf8)
     init() throws {
         nest = try Nest(); defaults = try #require(UserDefaults(suiteName: "crow-\(UUID().uuidString)"))
-        crow = Crow(scanner: try nest.scanner(), behaviour: try MalwareScanner(rules: [ActTests.rules]), quarantine: nest.quarantine, defaults: defaults)
+        crow = Crow(scanner: try nest.scanner(), behaviour: try MalwareScanner(rules: [Self.rules]), quarantine: nest.quarantine, defaults: defaults)
     }
-    /// Harmless: curl waits forever on an empty pipe file, so osascript never gets a script.
+    /// Harmless: the first one waits forever on an empty pipe file, so the second never gets anything.
     func start() async throws -> (Process, Set<Processes.Running>) {
         try nest.run("/usr/bin/mkfifo", "empty")   // harmless if it's already there
         let p = Process()
-        p.executableURL = URL(filePath: "/bin/sh"); p.arguments = ["-c", "curl -s file://\(nest.dir.path)/empty | osascript; exit 3"]; try p.run()
+        p.executableURL = URL(filePath: "/bin/sh"); p.arguments = ["-c", "cat \(nest.dir.path)/empty | cat -u; exit 3"]; try p.run()
         let shell = try #require(Processes.list().first { $0.pid == p.processIdentifier })
         for _ in 0..<50 where Processes.family(of: shell).count < 3 { try await Task.sleep(for: .milliseconds(50)) }
         return (p, Processes.family(of: shell))
@@ -87,7 +91,7 @@ import Testing
         await crow.checkRunning(all)
         #expect(crow.face == .caught); #expect(crow.acts.count == 1); #expect(told == 1)
         #expect(parts(p, all).allSatisfy(Processes.isPaused))
-        #expect(crow.acts.first?.command == "curl -s file://\(nest.dir.path)/empty | osascript")
+        #expect(crow.acts.first?.command == "cat \(nest.dir.path)/empty | cat -u")
         crow.quarantineAll(); p.waitUntilExit()
         #expect(p.terminationStatus == 3)   // the shell itself did nothing wrong
         #expect(crow.face == .watching)

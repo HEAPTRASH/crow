@@ -22,7 +22,7 @@ struct CrowApp: App {
         .defaultSize(width: 1040, height: 680)
 
         MenuBarExtra {
-            MenuPanel().environment(delegate.lookout).environment(delegate.lookout.crow)
+            MenuPanel().environment(delegate.lookout).environment(delegate.lookout.crow).environment(delegate.brewery)
         } label: {
             Image(delegate.lookout.menuIcon).accessibilityLabel("Crow")
         }
@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         DiskImage.cleanUp(); lookout.start()
         brewery.onArrival = { [lookout] files in Task { await lookout.crow.arrived(files) } }
-        brewery.onProblem = { [lookout] in lookout.crow.problem = $0 }
+        brewery.onProblem = { [lookout] in lookout.crow.complain($0) }
     }
     func applicationDidBecomeActive(_: Notification) { lookout.start() }
     // closing the window leaves Crow on watch in the menu bar

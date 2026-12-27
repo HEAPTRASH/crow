@@ -56,7 +56,7 @@ import Testing
     @Test func keepWorksWhenPartOfAnAppIsGone() async throws {
         let f = try nest.file("A.app/plugin", Nest.bug); await fullScan()
         try FileManager.default.removeItem(at: f); crow.keep(try #require(crow.caught.first))
-        #expect(crow.caught.isEmpty); #expect(crow.problem == nil)
+        #expect(crow.caught.isEmpty); #expect(crow.problems.isEmpty)
     }
     @Test func aScanFullOfBugsTellsYouTwiceAtMost() async throws {
         for i in 0..<400 { try nest.file("\(i)/a", Nest.bug) }
@@ -91,13 +91,17 @@ import Testing
         chmod(nest.dir.path, 0o555); defer { chmod(nest.dir.path, 0o755) }   // nothing can be moved out of here
         crow.quarantineAll()
         #expect(crow.caught.map(\.file) == [f])
-        #expect(crow.problem != nil)
+        #expect(crow.problems.count == 1)
+    }
+    @Test func remembersEveryProblemUntilSomeoneSawIt() {
+        crow.complain("One: no internet."); crow.complain("Two: cancelled."); crow.complain("One: no internet.")
+        #expect(crow.problems == ["One: no internet.", "Two: cancelled."], "each once")
     }
     @Test func forgetsABugTheUserAlreadyDeleted() async throws {
         let f = try nest.file("a", Nest.bug); try nest.file("b", Nest.bug); await fullScan()
         try FileManager.default.removeItem(at: f); crow.forgetMissing()
         #expect(crow.caught.map(\.file.lastPathComponent) == ["b"])
-        #expect(crow.problem == nil)
+        #expect(crow.problems.isEmpty)
     }
     @Test func sleepsWithoutRules() { #expect(Crow(scanner: nil, quarantine: nest.quarantine, defaults: defaults).face == .asleep) }
     @Test func newArrivalsAreCheckedUnlessNapping() async throws {

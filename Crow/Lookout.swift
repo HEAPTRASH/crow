@@ -51,7 +51,7 @@ import UserNotifications
     func report(_ link: @escaping @Sendable (_ version: String) throws -> URL) {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         Task {
-            do { NSWorkspace.shared.open(try await Task.detached { try link(version) }.value) } catch { crow.problem = "Crow couldn’t fill in the report. \(error.localizedDescription)" }
+            do { NSWorkspace.shared.open(try await Task.detached { try link(version) }.value) } catch { crow.complain("Crow couldn’t fill in the report. \(error.localizedDescription)") }
         }
     }
 

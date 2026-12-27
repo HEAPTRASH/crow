@@ -21,7 +21,9 @@ import Observation
     public private(set) var progress: MalwareScanner.Progress?
     public private(set) var napUntil: Date?
     public private(set) var job: Task<Void, Never>?
-    public var problem: String?
+    /// What went wrong, until someone has seen it. Homebrew can have several in a row.
+    public var problems: [String] = []
+    public func complain(_ problem: String) { if !problems.contains(problem) { problems.append(problem) } }
     @ObservationIgnored public var onCatch: ([Threat]) -> Void = { _ in }
     @ObservationIgnored public var onAct: (Act) -> Void = { _ in }
     /// Programs that are paused because of what they do, not which file they are.
@@ -108,7 +110,7 @@ import Observation
     @ObservationIgnored private var waiting: Set<URL> = []
     @ObservationIgnored private var isChecking = false
     /// Leaves out whatever is inside another folder on the list.
-    static func topmost(_ files: Set<URL>) -> [URL] {
+    nonisolated static func topmost(_ files: Set<URL>) -> [URL] {
         let paths = Set(files.map(\.path))
         return files.filter { file in !sequence(first: file.path, next: { $0 == "/" || $0.isEmpty ? nil : ($0 as NSString).deletingLastPathComponent }).dropFirst().contains(where: paths.contains) }
     }
@@ -226,7 +228,7 @@ import Observation
     private func remember(_ threat: Threat) throws { try kept.formUnion(threat.matches.filter { FileManager.default.fileExists(atPath: $0.path) }.map(MalwareScanner.fingerprint)) }
 
     private func attempt(_ verb: String, _ threat: Threat, _ work: () throws -> Void) {
-        do { try work() } catch CocoaError.userCancelled { } catch { problem = "Crow couldn’t \(verb) \(threat.file.lastPathComponent). \(error.localizedDescription)" }
+        do { try work() } catch CocoaError.userCancelled { } catch { complain("Crow couldn’t \(verb) \(threat.file.lastPathComponent). \(error.localizedDescription)") }
         captives = quarantine.captives()
     }
 

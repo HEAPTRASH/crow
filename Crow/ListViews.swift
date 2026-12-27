@@ -30,6 +30,8 @@ struct Row<Buttons: View>: View {
     var icon: URL?
     /// Drawn when there is no icon.
     var symbol: String?
+    /// Room for the buttons, so the notes line up in rows with different ones.
+    var width: CGFloat?
     let name: String, detail: String, note: String, noteColor: Color
     @ViewBuilder var buttons: Buttons
     var body: some View {
@@ -42,10 +44,27 @@ struct Row<Buttons: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).help(detail)
             Text(note).font(.crow(15)).foregroundStyle(noteColor).lineLimit(1).frame(width: 190, alignment: .leading).help(note)
-            HStack(spacing: 0) { buttons }
+            HStack(spacing: 0) { buttons }.frame(minWidth: width, minHeight: 44, alignment: .trailing)
         }
         .padding(.leading, 22).padding(.trailing, 10).padding(.vertical, 8)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.line).frame(height: 2) }
+    }
+}
+
+/// Starts a new part of a page.
+struct Heading<Buttons: View>: View {
+    let name: String, detail: String
+    @ViewBuilder var buttons: Buttons
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.crow(17, .black)).accessibilityAddTraits(.isHeader)
+                Text(detail).font(.crow(15)).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            buttons
+        }
+        .padding(.leading, 22).padding(.trailing, 10).padding(.vertical, 9).background(Color.line.opacity(0.55))
     }
 }
 

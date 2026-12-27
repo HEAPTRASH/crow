@@ -5,7 +5,10 @@ import SwiftUI
 struct MenuPanel: View {
     @Environment(Lookout.self) private var lookout
     @Environment(Crow.self) private var crow
+    @Environment(Brewery.self) private var brewery
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.controlActiveState) private var active
+    @State private var open: Set<String> = []
 
     var body: some View {
         let mood = Mood.of(lookout.face)
@@ -22,14 +25,36 @@ struct MenuPanel: View {
                 }
             }
             HStack {
-                Button("Open Crow") { openWindow(id: "main"); NSApp.activate() }
+                Button("Open Crow", action: openCrow)
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }
             .buttonStyle(TextButton(color: .ink))
+            // comes and goes while the panel is open, so it's at the end, where it can't push a button under someone's pointer
+            homebrew
         }
         .padding(16).frame(width: 340).font(.crow(16)).foregroundStyle(Color.ink).background(mood.hill).environment(\.colorScheme, .light)
+        .onReceive(NSWorkspace.shared.publisher(for: \.runningApplications)) { open = Set($0.compactMap { $0.bundleURL?.path }) }
+        // macOS may keep the panel around after it closes, and then only its window says that it’s open again
+        .task(id: active == .key) { await brewery.refresh(quietly: true) }
     }
+    /// Only there if Homebrew has something to say.
+    @ViewBuilder private var homebrew: some View {
+        let count = brewery.updates.count
+        if let doing = brewery.doing {
+            HStack(spacing: 10) { ProgressView().controlSize(.small); Text(doing).font(.crow(15)).lineLimit(1).minimumScaleFactor(0.85).truncationMode(.middle); Spacer(minLength: 0) }.modifier(Strip())
+        } else if !crow.problems.isEmpty {
+            HStack { Text("Something didn’t work").font(.crow(16, .heavy)); Spacer(minLength: 0); Button("See what", action: openCrow).buttonStyle(TextButton()).padding(.trailing, -12) }.modifier(Strip())
+        } else if count > 0 {
+            HStack {
+                Text(count == 1 ? "1 update" : "\(count) updates").font(.crow(16, .heavy)); Spacer(minLength: 0)
+                if brewery.ready(except: open).isEmpty { Text("Open Crow to see \(count == 1 ? "it" : "them")").font(.crow(15)) } else { Button(count == 1 ? "Update" : "Update everything") { brewery.updateAll(except: open) }.buttonStyle(TextButton()).padding(.trailing, -12).help(brewery.leftOut) }
+            }
+            .modifier(Strip())
+        }
+    }
+    private func openCrow() { openWindow(id: "main"); NSApp.activate() }
+    private struct Strip: ViewModifier { func body(content: Content) -> some View { content.padding(.horizontal, 18).frame(minHeight: 46).background(.white.opacity(0.55), in: .capsule) } }
     private var headline: String {
         switch lookout.face {
         case .asleep: crow.isNapping ? "Napping" : "Asleep"
